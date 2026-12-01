@@ -506,7 +506,7 @@ function contribDue(ev,pid){const pp=ev.people?.[pid];if(!pp||pp.removed)return 
 function contribAmt(ev,pid){return ev.people?.[pid]?.guest?(cfg.guestContrib??10):(cfg.contribAmount||5)}
 function openItems(){
   const td=today();const amt=cfg.contribAmount||5;const L=ledger();
-  const E=evList().filter(e=>e.date<=td);
+  const E=evList().filter(e=>e.date<=td||e.status!=='cancelled');
   const out=[];
   for(const o of Object.values(L)){
     const isMem=!!cfg.members[o.pid];const act=isMem&&cfg.members[o.pid].active!==false;
@@ -711,7 +711,7 @@ function renderOffen(){
     <td class="r"><div class="row" style="flex-wrap:nowrap;justify-content:flex-end">${o.total>0.004?`<button class="btn small primary" data-act="pay" data-pid="${esc(o.pid)}">Kassieren</button>`:''}</div></td></tr>`).join('')||'<tr><td colspan="6" class="muted">Niemand hat offene Beträge.</td></tr>'}
   <tr><td><b>Summe</b></td><td class="r num"><b>${eur(sS)}</b></td><td class="r num"><b>${eur(sB)}</b></td><td></td><td class="r num"><b>${eur(sS+sB)}</b></td><td></td></tr>
   </tbody></table></div>${guestHint(hidG,o=>o.total)}
-  <p class="muted small">Beiträge: ${eur(cfg.contribAmount||5)} für jeden Kegelabend bis heute, an dem die Person in der Liste stand (auch ausgefallene), abzüglich bereits gezahlter Beiträge. Strafen: alle Abende abzüglich Zahlungen. Der laufende Abend ist schon enthalten. Zeile antippen = Historie.</p></div>`;
+  <p class="muted small">Beiträge: ${eur(cfg.contribAmount||5)} für jeden angelegten Kegelabend, an dem die Person in der Liste stand (auch ausgefallene bis heute), abzüglich bereits gezahlter Beiträge. Strafen: alle Abende abzüglich Zahlungen. Der laufende Abend ist schon enthalten. Zeile antippen = Historie.</p></div>`;
   return h;
 }
 function openContribPay(pid){
