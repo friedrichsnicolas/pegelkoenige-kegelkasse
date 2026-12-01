@@ -49,7 +49,7 @@ header.top{position:sticky;top:0;z-index:20;background:var(--surface);border-bot
 @media (max-width:700px){.brandname{display:none}}
 .hamb{width:48px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);display:grid;place-items:center;padding:0}
 .hamb svg{width:24px;height:24px}
-.ptitle{font-family:var(--display);font-size:24px;font-weight:600;color:var(--muted)}
+.ptitle{font-family:var(--display);font-size:24px;font-weight:600;color:var(--muted);margin:0;line-height:1.1}
 .ptitle::before{content:"/";margin-right:10px;color:var(--line)}
 #drawer[hidden]{display:none}
 .drawer-back{position:fixed;inset:0;background:rgba(5,12,16,.5);z-index:40}
@@ -63,9 +63,19 @@ header.top{position:sticky;top:0;z-index:20;background:var(--surface);border-bot
 .drawer .ico{width:22px;text-align:center;color:var(--accent);font-family:var(--display);font-size:18px}
 .drawer .evinfo{font-size:14px;color:var(--muted);padding:0 12px}
 .sync{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap}
+input[type=checkbox]{width:24px;height:24px;accent-color:var(--accent);flex:none;cursor:pointer;margin:0}
+label.row{min-height:44px;cursor:pointer}
+.card{overflow-x:auto}
+.tile,.tile-main{min-width:0}.tile-main{overflow-wrap:anywhere;hyphens:auto}
+@media (max-width:600px){.ein .ptiles{grid-template-columns:repeat(2,minmax(0,1fr))}main .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}main .kpi .v{font-size:24px}main .kpi{padding:12px}main .home-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}main .home-tile{min-height:0;padding:14px}main .home-tile .hi{width:38px;height:38px;font-size:20px;margin-bottom:2px}main .home-tile b{font-size:16px}main .home-hero span.logo{width:84px;height:84px}}
+.home-hero .brandname{display:block!important}
+a.kpi{text-decoration:none;color:inherit}a.kpi.main{color:var(--accent-ink)}a.kpi:hover{border-color:var(--accent)}
+.miss{white-space:nowrap}
+@media (max-width:600px){.sync span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.brandname{font-size:18px}.ptitle{font-size:20px}}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--good)}
 .dot.busy{background:var(--hi)} .dot.off{background:var(--bad)}
-main{padding:16px;max-width:1400px;margin:0 auto;display:grid;gap:16px}
+main{padding:16px;max-width:1400px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+main>*{min-width:0}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .spacer{flex:1}
@@ -147,7 +157,7 @@ tr.absent td{color:var(--muted)}
 .kpi.main{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .kpi.main .l{color:inherit;opacity:.8}
 .pos{color:var(--bad);font-weight:600} .neg{color:var(--good);font-weight:600}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
 .chartbox{position:relative;height:300px}
 .cell{width:100%;min-width:52px;min-height:40px;border-radius:8px;border:1px dashed var(--line);background:transparent;font-weight:600;font-variant-numeric:tabular-nums}
 .cell.paid{background:var(--accent-soft);border:1px solid transparent}
@@ -188,7 +198,7 @@ tr.absent td{color:var(--muted)}
 .selline{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:44px;padding:6px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
 .selline .who{font-family:var(--display);font-size:24px;font-weight:700}
 .selline .last{color:var(--muted);font-size:15px}
-.ptiles{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.ptiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .ptiles .tile-main{min-height:92px;padding:10px 12px 8px}
 .ptiles .t-count{font-size:34px}
 .ptiles.nosel .tile-main{opacity:.45}
@@ -202,8 +212,8 @@ tr.absent td{color:var(--muted)}
   main.fit .ptiles{flex:1;grid-auto-rows:1fr;min-height:0}
   main.fit .ptiles .tile-main{min-height:0}
 }
-@media (max-width:960px){.ptiles{grid-template-columns:repeat(3,1fr)}}
-@media (max-width:820px){.entry{grid-template-columns:1fr}.players{position:static;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.players h3{grid-column:1/-1}.grid2{grid-template-columns:1fr}}
+@media (max-width:960px){.ptiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:820px){.entry{grid-template-columns:1fr}.players{position:static;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.players h3{grid-column:1/-1}.grid2{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){.tile-main{transition:none}.tile.flash .tile-main,.drawer{animation:none}}
 </style>
 </head>
@@ -211,7 +221,7 @@ tr.absent td{color:var(--muted)}
 <header class="top">
   <button class="hamb" id="menuBtn" aria-label="Menü öffnen" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
   <a class="brand" href="#start" style="text-decoration:none;color:inherit"><span class="logo"><svg viewBox="0 0 640 640" aria-hidden="true"><use href="#lg"/></svg></span><span class="brandname" id="clubName">Anrather Pegelkönige</span></a>
-  <span class="ptitle" id="pageTitle"></span>
+  <h1 class="ptitle" id="pageTitle"></h1>
   <span class="spacer"></span>
   <div class="sync" id="sync"><span class="dot busy"></span><span>Verbinde …</span></div>
 </header>
@@ -303,7 +313,7 @@ function ledger(){
 function cashFlow(){
   const E=[];
   for(const e of evList()){const s=Object.values(e.contrib||{}).reduce((a,b)=>a+(b||0),0);if(s)E.push({date:e.date,text:'Beiträge Abend '+dshort(e.date),inn:s,kind:'contrib'})}
-  for(const [id,p] of Object.entries(pays)){const t=(p.amount||0)+(p.donation||0);if(t)E.push({id,date:p.date,text:(p.kind==='advance'?'Gutschrift '+p.name+' (Bahn vorgestreckt)':'Strafe '+p.name)+(p.donation?` (davon ${eur(p.donation)} Spende)`:''),inn:t,kind:'pay'})}
+  for(const [id,p] of Object.entries(pays)){const t=(p.amount||0)+(p.donation||0);if(t)E.push({id,date:p.date,text:(p.kind==='advance'?'Gutschrift '+p.name+' (Bahn vorgestreckt)':p.kind==='credit'?'Guthaben '+p.name+' → Beitrag':'Strafe '+p.name)+(p.donation?` (davon ${eur(p.donation)} Spende)`:''),inn:t,kind:'pay'})}
   for(const [id,c] of Object.entries(cash)){E.push({id,date:c.date,text:c.reason||(c.type==='in'?'Einnahme':'Ausgabe'),inn:c.type==='in'?c.amount:0,out:c.type==='in'?0:c.amount,kind:'cash'})}
   E.sort((a,b)=>a.date.localeCompare(b.date)||(a.kind==='cash'?1:-1));
   let bal=cfg?.startBalance||0;for(const x of E){bal=r2(bal+(x.inn||0)-(x.out||0));x.bal=bal}
@@ -313,6 +323,7 @@ function cashFlow(){
 /* ---------- Rendern ---------- */
 let rq=false,deferred=false;
 function scheduleRender(force){
+  setTimeout(()=>{try{settleCredits()}catch(e){}},400);
   const a=document.activeElement;
   if(!force&&a&&$('#main').contains(a)&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')){deferred=true;return}
   if(rq)return;rq=true;requestAnimationFrame(()=>{rq=false;render()});
@@ -344,7 +355,7 @@ function render(){
   if(ui.tab==='kasse')drawKasse();
 }
 
-function evOptions(sel){return evList().slice().reverse().map(e=>`<option value="${e.id}" ${e.id===sel?'selected':''}>${dlong(e.date)}${e.status==='open'?' · offen':e.status==='cancelled'?' · ausgefallen':''}</option>`).join('')}
+function evOptions(sel){const L=evList().slice().reverse();const Y=[...new Set(L.map(e=>e.date.slice(0,4)))];return Y.map(y=>`<optgroup label="${y}">${L.filter(e=>e.date.startsWith(y)).map(e=>`<option value="${e.id}" ${e.id===sel?'selected':''}>${dlong(e.date)}${e.status==='open'?' · läuft':e.status==='cancelled'?' · ausgefallen':''}</option>`).join('')}</optgroup>`).join('')}
 
 function curEv(){
   const list=evList();
@@ -374,7 +385,7 @@ function renderEingabe(){
   if(locked)out+=`<div class="banner">Dieser Abend ist abgeschlossen. Zum Ändern im Menü „Abend wieder öffnen“ wählen.</div>`;
   if(!present.length)out+=`<div class="banner warn">Noch niemand anwesend. Tippe auf „Anwesenheit“.</div>`;
   out+=`<div class="step ${sel?'dim':''}"><i>1</i>Spieler wählen</div><div class="pstrip">`+present.map(r=>`<button class="pchip ${r.pid===ui.sel?'sel':''}" data-act="sel" data-pid="${esc(r.pid)}" aria-pressed="${r.pid===ui.sel}"><span class="n">${esc(r.name)}</span><span class="a">${eur(r.total)}${r.guest?' · Gast':''}</span></button>`).join('')+`</div>`;
-  if(absent.length)out+=`<div class="absstrip"><span class="muted">Abwesend (Mitgliedskegel, Abwesenheits-Strafen):</span>${absent.map(r=>`<button class="achip ${r.pid===ui.sel?'sel':''}" data-act="sel" data-pid="${esc(r.pid)}">${esc(r.name)} · ${eur(r.total)}</button>`).join('')}</div>`;
+  if(absent.length)out+=`<div class="absstrip"><span class="muted">Abwesend (zahlen die Ø-Strafe):</span>${absent.map(r=>`<button class="achip ${r.pid===ui.sel?'sel':''}" data-act="sel" data-pid="${esc(r.pid)}">${esc(r.name)} · ${eur(r.total)}</button>`).join('')}</div>`;
   out+=`<div class="selline">${sel?`<span class="step"><i>2</i>Vergehen für</span><span class="who">${esc(sel.name)}</span><span class="muted num">${eur(sel.total)}</span>`:`<span class="step dim"><i>2</i>Vergehen antippen</span><span class="muted">Erst oben einen Spieler auswählen.</span>`}
     <span class="last">${ui.last?esc(ui.last):''}</span><span class="spacer"></span>
     <button class="btn small" data-act="undo" ${ui.undo.length&&!locked?'':'disabled'}>Rückgängig</button></div>`;
@@ -402,7 +413,7 @@ function trophyFields(ev,disabled,dlg){
 function renderUebersicht(){
   const ev=curEv();if(!ev)return noEvHtml();
   const x=evalEv(ev);const present=x.rows.filter(r=>r.present);
-  const paidToday=Object.values(pays).filter(p=>p.date===ev.date&&p.kind!=='advance').reduce((s,p)=>s+(p.amount||0)+(p.donation||0),0);
+  const paidToday=Object.values(pays).filter(p=>p.date===ev.date&&p.kind!=='advance'&&p.kind!=='credit').reduce((s,p)=>s+(p.amount||0)+(p.donation||0),0);
   const contrib=Object.values(ev.contrib||{}).reduce((a,b)=>a+(b||0),0);
   const top=(f)=>present.slice().sort((a,b)=>f(b)-f(a))[0];
   const tp=top(r=>r.c.pudel||0),tw=top(r=>r.wins),tt=top(r=>r.total),tl=top(r=>r.c.p1||0);
@@ -513,7 +524,7 @@ function openHist(pid,back){
   const T=[];
   for(const e of evList()){if(e.status==='cancelled')continue;const x=evalEv(e);const r=x.rows.find(r=>r.pid===pid);if(!r||!r.total)continue;
     T.push({date:e.date,kind:'ev',amt:r.total,text:`Kegelabend ${dshort(e.date)}${r.present?'':' (abwesend)'}`,det:penBreak(e,r,x.price)})}
-  for(const p of Object.values(pays))if(p.pid===pid)T.push({date:p.date,kind:'pay',amt:-(p.amount||0),don:p.donation||0,text:p.kind==='advance'?'Gutschrift: Bahn vorgestreckt':'Zahlung'+(p.note?' · '+esc(p.note):'')});
+  for(const p of Object.values(pays))if(p.pid===pid)T.push({date:p.date,kind:'pay',amt:-(p.amount||0),don:p.donation||0,text:p.kind==='advance'?'Gutschrift: Bahn vorgestreckt':p.kind==='credit'?esc(p.note||'Guthaben für Beitrag verwendet'):'Zahlung'+(p.note?' · '+esc(p.note):'')});
   T.sort((a,b)=>a.date.localeCompare(b.date)||(a.kind==='ev'?-1:1));
   let run=0,lastZero=-1;T.forEach((t,i)=>{run=r2(run+t.amt);t.run=run;if(run<=0.004)lastZero=i});
   const o=personList().find(x=>x.pid===pid)||{name:pid,beitr:0,missing:[],strafen:run};
@@ -549,7 +560,7 @@ function openMinutes(eid){const ev=getEv(eid||ui.eid);if(!ev)return;
 function renderBeschluesse(){
   const q=(ui.mq||'').toLowerCase();
   const E=evList().filter(e=>e.minutes&&(!q||e.minutes.toLowerCase().includes(q))).reverse();
-  return `<div class="card"><div class="row" style="margin-bottom:10px"><h2>Absprachen & Beschlüsse</h2><span class="spacer"></span><input class="inp" id="mq" placeholder="Suchen …" value="${esc(ui.mq||'')}" style="max-width:260px"></div>
+  return `<div class="card"><div class="row" style="margin-bottom:10px"><h2>Absprachen & Beschlüsse</h2><span class="spacer"></span><input class="inp" id="mq" type="search" aria-label="Absprachen durchsuchen" placeholder="Suchen …" value="${esc(ui.mq||'')}" style="max-width:260px"></div>
     ${E.length?`<div class="mdates">${E.map(e=>`<button class="mdate" data-act="minview" data-eid="${e.id}"><b>${dlong(e.date)}</b></button>`).join('')}</div>`:`<p class="muted">${q?'Nichts gefunden.':'Noch keine Absprachen festgehalten. Eintragen geht in der Abend-Übersicht.'}</p>`}</div>`;
 }
 function openMinView(eid){const ev=getEv(eid);if(!ev)return;
@@ -570,9 +581,9 @@ function renderStart(){
       <div class="muted">${open?`Kegelabend ${dlong(open.date)} läuft`:last?`Letzter Abend: ${dlong(last.date)}`:'Noch kein Kegelabend'}</div>
       <div class="row" style="margin-top:10px">${open?`<a class="btn primary big" href="#eingabe">▶ Abend fortsetzen</a>`:`<button class="btn primary big" data-act="newev">+ Neuen Abend starten</button>`}</div></div></div>
     <div class="kpis">
-      <a class="kpi main" href="#kasse" style="text-decoration:none;color:inherit"><div class="l">Kassenstand</div><div class="v num">${eur(cf.balance)}</div></a>
-      <a class="kpi" href="#offen" style="text-decoration:none;color:inherit"><div class="l">Offen (Mitglieder)</div><div class="v num">${eur(sumOpen)}</div><div class="muted small">${it.filter(o=>o.total>0.004).length} Personen</div></a>
-      <a class="kpi" href="#uebersicht" style="text-decoration:none;color:inherit"><div class="l">Letzter Abend</div><div class="v num">${last?eur(evalEv(last).sum):'–'}</div><div class="muted small">${last?dlong(last.date):''}</div></a>
+      <a class="kpi main" href="#kasse"><div class="l">Kassenstand</div><div class="v num">${eur(cf.balance)}</div></a>
+      <a class="kpi" href="#offen"><div class="l">Offen (Mitglieder)</div><div class="v num">${eur(sumOpen)}</div><div class="muted small">${it.filter(o=>o.total>0.004).length} Personen</div></a>
+      <a class="kpi" href="#uebersicht"><div class="l">Letzter Abend</div><div class="v num">${last?eur(evalEv(last).sum):'–'}</div><div class="muted small">${last?dlong(last.date):''}</div></a>
       <div class="kpi"><div class="l">Pudelkönig ${yr}</div><div class="v">${pk?esc(pk.name):'–'}</div><div class="muted small">${pk?pk.n+' Pudel':''}</div></div></div>
     <div class="home-tiles">
       ${T('eingabe','✚','Strafen eingeben','Spieler wählen, Vergehen tippen')}
@@ -595,11 +606,11 @@ function renderOffen(){
     <div class="kpi"><div class="l">Offene Beiträge bis ${dshort(td)}</div><div class="v num">${eur(sB)}</div></div>
     <div class="kpi"><div class="l">Personen mit offenem Betrag</div><div class="v num">${it.filter(o=>o.total>0.004).length}</div></div></div>
   <div class="card"><div class="row" style="margin-bottom:8px"><h2>Wer schuldet was?</h2><span class="spacer"></span><label class="row small muted"><input type="checkbox" data-guests ${ui.showGuests?'checked':''}> Gäste anzeigen</label><button class="btn" data-act="copyopen">Liste kopieren</button></div>
-  <div class="tbl-wrap"><table><thead><tr><th>Name</th><th class="r">Offene Strafen</th><th class="r">Offene Beiträge</th><th>Abende ohne Beitrag</th><th class="r">Gesamt</th><th></th></tr></thead><tbody>
+  <div class="tbl-wrap"><table><thead><tr><th>Name</th><th class="r">Offene Strafen</th><th class="r">Offene Beiträge</th><th>Beitrag fehlt</th><th class="r">Gesamt</th><th></th></tr></thead><tbody>
   ${it.map(o=>`<tr class="clickrow" data-act="hist" data-pid="${esc(o.pid)}" title="Historie anzeigen"><td><b>${esc(o.name)}</b>${o.guest?'<span class="tag">Gast</span>':''}</td>
     <td class="r num ${o.strafen>0.004?'pos':o.strafen<-0.004?'neg':''}">${o.strafen<-0.004?'Guthaben '+eur(-o.strafen):eur(o.strafen)}</td>
     <td class="r num ${o.beitr>0.004?'pos':''}">${o.beitr>0.004?eur(o.beitr):'–'}</td>
-    <td class="small muted">${o.missing.map(e=>dshort(e.date).slice(0,5)).join(', ')||''}</td>
+    <td class="small muted miss" title="${o.missing.map(e=>dshort(e.date)).join(', ')}">${o.missing.length?(o.missing.length===1?dshort(o.missing[0].date):o.missing.length+' Abende'):''}</td>
     <td class="r num"><b>${eur(o.total)}</b></td>
     <td class="r"><div class="row" style="flex-wrap:nowrap;justify-content:flex-end">${o.total>0.004?`<button class="btn small primary" data-act="pay" data-pid="${esc(o.pid)}">Kassieren</button>`:''}</div></td></tr>`).join('')||'<tr><td colspan="6" class="muted">Niemand hat offene Beträge.</td></tr>'}
   <tr><td><b>Summe</b></td><td class="r num"><b>${eur(sS)}</b></td><td class="r num"><b>${eur(sB)}</b></td><td></td><td class="r num"><b>${eur(sS+sB)}</b></td><td></td></tr>
@@ -1146,6 +1157,19 @@ function openExport(){
 
 /* ---------- Datensicherung ---------- */
 function exportData(){return {app:'kegelkasse',format:1,exported:new Date().toISOString(),config:cfg,evenings:evs,payments:pays,cashbook:cash}}
+let credBusy=false,credSig='';
+async function settleCredits(){
+  if(credBusy||!cfg||!got.ev||!got.pay)return;
+  const sig=Object.keys(evs).length+'|'+Object.keys(pays).length+'|'+JSON.stringify(Object.values(evs).map(e=>e.contrib||{})).length;if(sig===credSig)return;credSig=sig;
+  const jobs=[];
+  for(const p of personList()){let credit=-p.strafen;if(credit<0.004||!p.missing.length)continue;
+    for(const e of [...p.missing].sort((a,b)=>a.date.localeCompare(b.date))){const due=contribDue(e,p.pid)||contribAmt(e,p.pid);if(credit+1e-9<due)break;credit=r2(credit-due);jobs.push([p,e,due])}}
+  if(!jobs.length)return;credBusy=true;
+  try{for(const [p,e,due] of jobs){
+      await db.doc('payments/cred-'+p.pid+'-'+e.id).set({pid:p.pid,name:p.name,amount:-due,donation:0,date:e.date,kind:'credit',note:'Beitrag '+dshort(e.date)+' aus Guthaben bezahlt'});
+      patchEv(e.id,{contrib:{[p.pid]:due}})}
+    toast(jobs.length===1?`Guthaben verrechnet: Beitrag ${jobs[0][0].name}`:`Guthaben mit ${jobs.length} Beiträgen verrechnet`)}catch(e){}finally{credBusy=false}
+}
 let migDone=false;
 function migrate(){
   if(migDone||!cfg||!cfg.penalties)return;migDone=true;
