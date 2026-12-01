@@ -57,6 +57,12 @@ header.top{position:sticky;top:0;z-index:20;background:var(--surface);border-bot
 @keyframes slidein{from{transform:translateX(-100%)}to{transform:none}}
 .drawer .dh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 .drawer h4{margin:14px 0 4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.drawer details.dg{margin-top:8px}
+.drawer details.dg>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:0 12px;border-radius:10px;cursor:pointer;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.drawer details.dg>summary::-webkit-details-marker{display:none}
+.drawer details.dg>summary::after{content:'';width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .15s}
+.drawer details.dg:not([open])>summary::after{transform:rotate(-45deg)}
+.drawer details.dg>summary:hover{background:var(--surface2)}
 .drawer a,.drawer button.dl{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);font-weight:600;font-size:17px;padding:12px 12px;border-radius:10px;border:0;background:none;text-align:left;width:100%;min-height:48px}
 .drawer a:hover,.drawer button.dl:hover{background:var(--surface2)}
 .drawer a[aria-current="page"]{background:var(--accent-soft)}
@@ -67,6 +73,22 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--accent);flex:none
 label.row{min-height:44px;cursor:pointer}
 .card{overflow-x:auto}
 .tile,.tile-main{min-width:0}.tile-main{overflow-wrap:anywhere;hyphens:auto}
+@media (max-width:600px){
+ table.otbl thead{display:none}
+ table.otbl,table.otbl tbody{display:block}
+ table.otbl tr{display:grid;grid-template-columns:auto auto 1fr auto;column-gap:12px;row-gap:2px;padding:10px 0;border-bottom:1px solid var(--line);align-items:baseline}
+ table.otbl td{border:0!important;padding:0!important;text-align:left!important;font-size:14px;white-space:nowrap}
+ table.otbl td:first-child{grid-column:1/4;grid-row:1}
+ table.otbl td:last-child{grid-column:4;grid-row:1/4;align-self:center}
+ table.otbl td:nth-child(2){grid-column:1;grid-row:2}
+ table.otbl td:nth-child(3){grid-column:2;grid-row:2}
+ table.otbl:not(.ktbl) td:nth-child(4){display:none}
+ table.otbl:not(.ktbl) td:nth-child(5),table.ktbl td:nth-child(4){grid-column:1/4;grid-row:3;font-size:18px}
+ table.otbl:not(.ktbl) td:nth-child(2)::before{content:'Strafen ';color:var(--muted);font-size:12px}
+ table.otbl:not(.ktbl) td:nth-child(3)::before{content:'Beitr. ';color:var(--muted);font-size:12px}
+ table.ktbl td:nth-child(2)::before{content:'Strafen ';color:var(--muted);font-size:12px}
+ table.ktbl td:nth-child(3)::before{content:'Bezahlt ';color:var(--muted);font-size:12px}
+}
 @media (max-width:600px){.ein .ptiles{grid-template-columns:repeat(2,minmax(0,1fr))}main .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}main .kpi .v{font-size:24px}main .kpi{padding:12px}main .home-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}main .home-tile{min-height:0;padding:14px}main .home-tile .hi{width:38px;height:38px;font-size:20px;margin-bottom:2px}main .home-tile b{font-size:16px}main .home-hero span.logo{width:84px;height:84px}}
 .home-hero .brandname{display:block!important}
 a.kpi{text-decoration:none;color:inherit}a.kpi.main{color:var(--accent-ink)}a.kpi:hover{border-color:var(--accent)}
@@ -128,14 +150,14 @@ label.fld{display:grid;gap:4px;font-size:14px;color:var(--muted);font-weight:600
 .tile-main{flex:1;display:grid;grid-template-rows:auto auto 1fr;gap:2px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:12px 14px 10px;min-height:118px;transition:transform .06s}
 .tile-main:active{transform:scale(.97)}
 .tile-main:disabled{opacity:.4;cursor:not-allowed;transform:none}
-.t-name{font-weight:600;font-size:16px;line-height:1.2;padding-right:30px}
+.t-name{font-weight:500;font-size:16px;line-height:1.2;padding-right:30px}
 .t-price{font-size:14px;color:var(--muted)}
 .t-count{font-family:var(--display);font-size:40px;font-weight:700;align-self:end;line-height:1}
 .t-count.zero{color:var(--line)}
 .tile.ismult .tile-main{border:2px solid var(--hi);background:var(--hi-soft)}
 .tile.ismult .t-price b{color:var(--hi)}
 .tile.win .tile-main{border-style:dashed}
-.tile-minus{position:absolute;top:8px;right:8px;width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);font-size:22px;line-height:1;font-weight:700}
+.tile-minus{position:absolute;top:8px;right:8px;width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);font-size:22px;line-height:1;font-weight:400}
 .tile-minus:disabled{opacity:.3}
 .banner{border-radius:12px;padding:12px 14px;background:var(--surface2);border:1px solid var(--line)}
 .banner.warn{background:var(--hi-soft);border-color:transparent}
@@ -193,7 +215,7 @@ tr.absent td{color:var(--muted)}
 .pchip.sel{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);box-shadow:0 4px 14px color-mix(in srgb,var(--accent) 35%,transparent)}
 .pchip.sel .a{color:inherit;opacity:.85}
 .absstrip{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:14px}
-.achip{border:1px dashed var(--line);background:transparent;border-radius:999px;padding:6px 12px;color:var(--muted);font-weight:600;min-height:38px}
+.achip{border:1px dashed var(--line);background:transparent;border-radius:999px;padding:6px 12px;color:var(--muted);font-weight:500;min-height:38px}
 .achip.sel{border-style:solid;border-color:var(--accent);color:var(--ink);background:var(--accent-soft)}
 .selline{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:44px;padding:6px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
 .selline .who{font-family:var(--display);font-size:24px;font-weight:700}
@@ -442,7 +464,7 @@ function renderMatrix(ev,x){
   for(const r of x.rows){
     h+=`<tr class="${r.present?'':'absent'}"><td><b>${esc(r.name)}</b>${r.guest?'<span class="tag">Gast</span>':''}${r.present?'':'<span class="tag">abw.</span>'}</td>${ps.map(p=>{const n=r.c[p.id]||0;return `<td class="cnt ${n?'':'z'}">${n}</td>`}).join('')}<td class="cnt ${r.wins?'':'z'}">${r.wins}</td>
       <td class="r num"><b>${eur(r.total)}</b>${r.override!=null?'<br><span class="tag">manuell</span>':''}</td><td class="r num ${L[r.pid]?.open>0.004?'pos':''}">${eur(L[r.pid]?.open||0)}</td>
-      <td class="row" style="flex-wrap:nowrap"><button class="btn small" data-act="pay" data-pid="${esc(r.pid)}">Bezahlen</button><button class="btn small" data-act="ovr" data-pid="${esc(r.pid)}" ${ev.status==='open'?'':'disabled'} aria-label="Betrag manuell festlegen">✎</button></td></tr>`;
+      <td class="row" style="flex-wrap:nowrap"><button class="btn small" data-act="pay" data-pid="${esc(r.pid)}">Kassieren</button><button class="btn small" data-act="ovr" data-pid="${esc(r.pid)}" ${ev.status==='open'?'':'disabled'} aria-label="Betrag manuell festlegen">✎</button></td></tr>`;
   }
   return h+`<tr><td><b>Summe</b></td>${ps.map(p=>`<td class="cnt">${x.rows.reduce((s,r)=>s+(r.c[p.id]||0),0)||''}</td>`).join('')}<td></td><td class="r num"><b>${eur(x.sum)}</b></td><td></td><td></td></tr></tbody></table></div>`;
 }
@@ -606,7 +628,7 @@ function renderOffen(){
     <div class="kpi"><div class="l">Offene Beiträge bis ${dshort(td)}</div><div class="v num">${eur(sB)}</div></div>
     <div class="kpi"><div class="l">Personen mit offenem Betrag</div><div class="v num">${it.filter(o=>o.total>0.004).length}</div></div></div>
   <div class="card"><div class="row" style="margin-bottom:8px"><h2>Wer schuldet was?</h2><span class="spacer"></span><label class="row small muted"><input type="checkbox" data-guests ${ui.showGuests?'checked':''}> Gäste anzeigen</label><button class="btn" data-act="copyopen">Liste kopieren</button></div>
-  <div class="tbl-wrap"><table><thead><tr><th>Name</th><th class="r">Offene Strafen</th><th class="r">Offene Beiträge</th><th>Beitrag fehlt</th><th class="r">Gesamt</th><th></th></tr></thead><tbody>
+  <div class="tbl-wrap"><table class="otbl"><thead><tr><th>Name</th><th class="r">Offene Strafen</th><th class="r">Offene Beiträge</th><th>Beitrag fehlt</th><th class="r">Gesamt</th><th></th></tr></thead><tbody>
   ${it.map(o=>`<tr class="clickrow" data-act="hist" data-pid="${esc(o.pid)}" title="Historie anzeigen"><td><b>${esc(o.name)}</b>${o.guest?'<span class="tag">Gast</span>':''}</td>
     <td class="r num ${o.strafen>0.004?'pos':o.strafen<-0.004?'neg':''}">${o.strafen<-0.004?'Guthaben '+eur(-o.strafen):eur(o.strafen)}</td>
     <td class="r num ${o.beitr>0.004?'pos':''}">${o.beitr>0.004?eur(o.beitr):'–'}</td>
@@ -647,8 +669,8 @@ function renderKasse(){
     <div class="kpi"><div class="l">Ausgaben</div><div class="v num">${eur(outSum)}</div></div></div>
   <div class="grid2"><div class="card"><div class="row" style="margin-bottom:8px"><h2>Offene Strafen</h2><span class="spacer"></span>
     <label class="row small muted"><input type="checkbox" data-guests ${ui.showGuests?'checked':''}> Gäste anzeigen</label><label class="row small muted"><input type="checkbox" id="showAll" ${ui.showAll?'checked':''}> alle zeigen</label></div>
-    <div class="tbl-wrap"><table><thead><tr><th>Name</th><th class="r">Strafen</th><th class="r">Bezahlt</th><th class="r">Offen</th><th></th></tr></thead><tbody>
-    ${rows.map(o=>`<tr class="clickrow" data-act="hist" data-pid="${esc(o.pid)}" title="Historie anzeigen"><td><b>${esc(o.name)}</b>${o.guest?'<span class="tag">Gast</span>':''}</td><td class="r num">${eur(o.charged)}</td><td class="r num">${eur(o.paid)}</td><td class="r num ${o.open>0.004?'pos':o.open<-0.004?'neg':''}">${o.open<-0.004?'Guthaben '+eur(-o.open):eur(o.open)}</td><td class="r"><button class="btn small primary" data-act="pay" data-pid="${esc(o.pid)}">Bezahlen</button></td></tr>`).join('')||'<tr><td colspan="5" class="muted">Alles bezahlt.</td></tr>'}
+    <div class="tbl-wrap"><table class="otbl ktbl"><thead><tr><th>Name</th><th class="r">Strafen</th><th class="r">Bezahlt</th><th class="r">Offen</th><th></th></tr></thead><tbody>
+    ${rows.map(o=>`<tr class="clickrow" data-act="hist" data-pid="${esc(o.pid)}" title="Historie anzeigen"><td><b>${esc(o.name)}</b>${o.guest?'<span class="tag">Gast</span>':''}</td><td class="r num">${eur(o.charged)}</td><td class="r num">${eur(o.paid)}</td><td class="r num ${o.open>0.004?'pos':o.open<-0.004?'neg':''}">${o.open<-0.004?'Guthaben '+eur(-o.open):eur(o.open)}</td><td class="r"><button class="btn small primary" data-act="pay" data-pid="${esc(o.pid)}">Kassieren</button></td></tr>`).join('')||'<tr><td colspan="5" class="muted">Alles bezahlt.</td></tr>'}
     </tbody></table></div>${guestHint(hidG,o=>o.open)}</div>
     <div class="card"><h2 style="margin-bottom:8px">Kassenverlauf</h2><div class="chartbox"><canvas id="cashChart" aria-label="Kassenstand im Zeitverlauf" role="img"></canvas></div></div></div>
   <div class="card"><div class="row" style="margin-bottom:8px"><h2>Kassenbuch</h2><span class="spacer"></span>
@@ -1278,17 +1300,20 @@ function openDrawer(){
   const ev=ui.eid?getEv(ui.eid):null;const d=$('#drawer');
   const L=(t,ico,label)=>`<a href="#${t}" ${ui.tab===t?'aria-current="page"':''}><span class="ico">${ico}</span>${label}</a>`;
   const B=(act,ico,label)=>`<button class="dl" data-act="${act}"><span class="ico">${ico}</span>${label}</button>`;
+  const G=(k,title,inner,tabs)=>{const st=drawerState();const open=st[k]!==false;return `<details class="dg" data-g="${k}" ${open?'open':''}><summary>${title}</summary>${inner}</details>`};
   d.innerHTML=`<div class="drawer-back" data-drawer-close></div><nav class="drawer" aria-label="Hauptmenü">
     <div class="dh"><span class="row" style="flex-wrap:nowrap"><span class="logo" style="width:60px;height:60px"><svg viewBox="0 0 640 640" aria-hidden="true"><use href="#lg"/></svg></span><strong class="brandname" style="display:block;font-size:19px;white-space:normal">${esc(cfg?.clubName||'Anrather Pegelkönige')}</strong></span><button class="hamb" data-drawer-close aria-label="Menü schließen">✕</button></div>
-    ${L('start','⌂','Startseite')}<h4>Kegelabend</h4>${ev?`<div class="evinfo">${dlong(ev.date)} · ${ev.status==='open'?'läuft':ev.status==='cancelled'?'ausgefallen':'abgeschlossen'}</div>`:''}
-    ${L('eingabe','✚','Strafen eingeben')}${L('uebersicht','≡','Abend-Übersicht')}
-    ${ev?B('att','◉','Anwesenheit & Gäste')+B('editev','✎','Abend bearbeiten')+(ev.status==='open'?B('close','✓','Abend abschließen'):B('reopen','↺','Abend wieder öffnen')):''}
-    ${B('newev','+','Neuer Abend')}
-    ${FB&&fbAuth?.currentUser?`<h4>Konto</h4><div class="evinfo">${esc(fbAuth.currentUser.email||'')}</div>${B('logout','⎋','Abmelden')}`:''}<h4>Verein</h4>${L('offen','!','Offene Beträge')}${L('kasse','€','Kasse & Zahlungen')}${L('beitraege','▦','Beiträge')}${L('beschluesse','§','Beschlüsse')}${L('statistik','▲','Statistik')}${L('einstellungen','⚙','Einstellungen')}
+    ${L('start','⌂','Startseite')}
+    ${G('abend','Kegelabend',(ev?`<div class="evinfo">${dlong(ev.date)} · ${ev.status==='open'?'läuft':ev.status==='cancelled'?'ausgefallen':'abgeschlossen'}</div>`:'')+L('eingabe','✚','Strafen eingeben')+L('uebersicht','≡','Abend-Übersicht')+(ev?B('att','◉','Anwesenheit & Gäste')+B('editev','✎','Abend bearbeiten')+(ev.status==='open'?B('close','✓','Abend abschließen'):B('reopen','↺','Abend wieder öffnen')):'')+B('newev','+','Neuer Abend'),['eingabe','uebersicht'])}
+    ${G('kasse','Kasse',B('pay','€','Kassieren')+L('offen','!','Offene Beträge')+L('kasse','◫','Kassenbuch & Zahlungen')+L('beitraege','▦','Beiträge'),['offen','kasse','beitraege'])}
+    ${G('verein','Verein',L('beschluesse','§','Beschlüsse')+L('statistik','▲','Statistik')+L('einstellungen','⚙','Einstellungen'),['beschluesse','statistik','einstellungen'])}
+    ${FB&&fbAuth?.currentUser?G('konto','Konto',`<div class="evinfo">${esc(fbAuth.currentUser.email||'')}</div>`+B('logout','⎋','Abmelden'),[]):''}
   </nav>`;
+  d.querySelectorAll('details.dg').forEach(x=>x.addEventListener('toggle',()=>{const st=drawerState();st[x.dataset.g]=x.open;try{localStorage.setItem('kk-drawer',JSON.stringify(st))}catch(e){}}));
   d.hidden=false;$('#menuBtn').setAttribute('aria-expanded','true');
   const first=d.querySelector('a,button.dl');first&&first.focus();
 }
+function drawerState(){try{return JSON.parse(localStorage.getItem('kk-drawer')||'{}')}catch(e){return {}}}
 function closeDrawer(){const d=$('#drawer');if(!d||d.hidden)return;d.hidden=true;d.innerHTML='';$('#menuBtn').setAttribute('aria-expanded','false')}
 document.addEventListener('click',e=>{
   if(e.target.closest('#menuBtn')){openDrawer();return}
