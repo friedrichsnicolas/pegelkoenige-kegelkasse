@@ -288,8 +288,8 @@ tr.absent td{color:var(--muted)}
 <div id="dlg" hidden></div>
 <script>
 'use strict';
-let db=null, cfg=null, evs={}, pays={}, cash={};
-const got={cfg:false,ev:false,pay:false,cash:false};
+let db=null, cfg=null, evs={}, pays={}, cash={}, chg={};
+const got={cfg:false,ev:false,pay:false,cash:false,chg:false};
 let confirmed=false, loadErr='', noDb=false;
 const overlay={}, pending={}, inflight={}, timers={};
 const ui={tab:'start',eid:null,sel:null,undo:[],year:null,showAll:false,showGuests:false,last:'',flash:null};
@@ -367,20 +367,27 @@ function ledger(){
   for(const o of Object.values(L))o.open=r2(o.charged-o.paid);
   return L;
 }
+function chgList(){return Object.entries(chg).map(([id,c])=>({id,...c})).filter(c=>c&&c.date).sort((a,b)=>a.date.localeCompare(b.date)||String(a.title).localeCompare(String(b.title)))}
+function chgDue(c,pid){const p=c.people?.[pid];return p&&!p.removed?r2(p.amount??c.amount??0):0}
+function chgName(c,pid){return c.people?.[pid]?.name||cfg.members?.[pid]?.name||pid}
 function linkedContribs(){ // Beiträge, die über eine Zahlung (contribs) oder Guthaben (cred-*) gedeckt sind
   const M={};for(const [id,p] of Object.entries(pays)){
     if(p.kind==='credit'&&id.startsWith('cred-')){M[id.slice(5+String(p.pid).length+1)+'|'+p.pid]='cred:'+id;continue}
-    for(const eid of Object.keys(p.contribs||{}))M[eid+'|'+p.pid]='pay:'+id}
+    if(p.kind==='credit'&&p.charge){M['c:'+p.charge+'|'+p.pid]='cred:'+id;continue}
+    for(const eid of Object.keys(p.contribs||{}))M[eid+'|'+p.pid]='pay:'+id;
+    for(const cid of Object.keys(p.charges||{}))M['c:'+cid+'|'+p.pid]='pay:'+id}
   return M;
 }
 function cashFlow(){
   const E=[];
   const LK=linkedContribs();
   for(const e of evList()){const s=Object.entries(e.contrib||{}).reduce((a,[pid,v])=>a+(LK[e.id+'|'+pid]?0:(v||0)),0);if(s)E.push({date:e.date,text:'Beiträge Abend '+dshort(e.date),inn:s,kind:'contrib'})}
+  for(const c of chgList()){const s=Object.entries(c.paid||{}).reduce((a,[pid,v])=>a+(LK['c:'+c.id+'|'+pid]?0:(v||0)),0);if(s)E.push({date:c.date,text:'Forderung: '+(c.title||'ohne Titel'),inn:r2(s),kind:'contrib'})}
   for(const [id,p] of Object.entries(pays)){if(p.kind==='credit')continue; // Verrechnung mit Guthaben: kein Geldfluss
-    const cb=Object.values(p.contribs||{}).reduce((a,b)=>a+(b||0),0);const t=r2((p.amount||0)+(p.donation||0)+cb);if(!t)continue;
+    const cb=Object.values(p.contribs||{}).reduce((a,b)=>a+(b||0),0),cc=Object.values(p.charges||{}).reduce((a,b)=>a+(b||0),0);const t=r2((p.amount||0)+(p.donation||0)+cb+cc);if(!t)continue;
     const parts=[];if(cb)parts.push(`Beiträge ${Object.keys(p.contribs).map(eid=>evs[eid]?.date||'').sort().map(d=>d?dshort(d):'?').join(', ')}: ${eur(cb)}`);
-    if(cb&&(p.amount||0)>0.004)parts.push(`Strafen: ${eur(p.amount)}`);if(p.donation)parts.push(`Spende: ${eur(p.donation)}`);
+    for(const [cid,v] of Object.entries(p.charges||{}))parts.push(`${chg[cid]?.title||'Forderung'}: ${eur(v)}`);
+    if((cb||cc||p.credit)&&(p.amount||0)-(p.credit||0)>0.004)parts.push(`Strafen: ${eur((p.amount||0)-(p.credit||0))}`);if(p.credit>0.004)parts.push(`Guthaben: ${eur(p.credit)}`);if(p.donation)parts.push(`Spende: ${eur(p.donation)}`);
     E.push({id,date:p.date,text:p.kind==='advance'?'Gutschrift '+p.name+' (Bahn vorgestreckt)':p.kind==='donation'?'Spende '+p.name:'Zahlung '+p.name,sub:p.kind==='donation'?(p.note||''):parts.join(' · '),inn:t,kind:'pay'})}
   for(const [id,c] of Object.entries(cash)){E.push({id,date:c.date,text:c.reason||(c.type==='in'?'Einnahme':'Ausgabe'),inn:c.type==='in'?c.amount:0,out:c.type==='in'?0:c.amount,kind:'cash'})}
   E.sort((a,b)=>a.date.localeCompare(b.date)||(a.kind==='cash'?1:-1));
@@ -416,7 +423,7 @@ function render(){
   if(noDb){m.innerHTML=`<div class="card empty"><h2>Keine Verbindung zur Datenbank</h2><p class="muted">Öffne die App angemeldet in Claude. Nur so werden Strafen zwischen den Geräten synchronisiert.</p></div>`;return}
   if(!got.cfg){m.innerHTML=`<div class="card empty"><span class="logo hero-logo"><svg viewBox="0 0 640 640" aria-hidden="true"><use href="#lg"/></svg></span>${loadErr?esc(loadErr):'Daten werden geladen …'}</div>`;return}
   if(!cfg){m.innerHTML=`<div class="card empty"><span class="logo hero-logo"><svg viewBox="0 0 640 640" aria-hidden="true"><use href="#lg"/></svg></span><h2>Noch keine Daten</h2><p class="muted">Lege den Verein mit dem Standard-Strafenkatalog an.</p><div class="row" style="justify-content:center"><button class="btn primary" data-act="initcfg">Verein neu anlegen</button><button class="btn" data-act="importdlg">Daten importieren</button></div></div>`;return}
-  const html={start:renderStart,rad:renderRad,beschluesse:renderBeschluesse,eingabe:renderEingabe,uebersicht:renderUebersicht,offen:renderOffen,kasse:renderKasse,beitraege:renderBeitraege,statistik:renderStats,einstellungen:renderSettings}[ui.tab]();
+  const html={start:renderStart,rad:renderRad,beschluesse:renderBeschluesse,eingabe:renderEingabe,uebersicht:renderUebersicht,offen:renderOffen,kasse:renderKasse,beitraege:renderBeitraege,forderungen:renderForderungen,statistik:renderStats,einstellungen:renderSettings}[ui.tab]();
   m.innerHTML=(loadErr&&!confirmed?`<div class="banner warn">${esc(loadErr)}</div>`:'')+html;
   if(ui.tab==='rad')drawWheel();
   if(ui.tab==='statistik')drawStats();
@@ -522,7 +529,8 @@ function contribDue(ev,pid){const pp=ev.people?.[pid];if(!pp||pp.removed)return 
   return cfg.contribAmount||5}
 function contribAmt(ev,pid){return ev.people?.[pid]?.guest?(cfg.guestContrib??10):(cfg.contribAmount||5)}
 function openItems(){
-  const td=today();const amt=cfg.contribAmount||5;const L=ledger();
+  const td=today();const amt=cfg.contribAmount||5;const L=ledger();const CL=chgList();
+  for(const c of CL)for(const pid of Object.keys(c.people||{}))if(!L[pid])L[pid]={pid,name:chgName(c,pid),open:0,guest:pid.startsWith('g-')};
   const E=evList().filter(e=>e.date<=td||e.status!=='cancelled');
   const out=[];
   for(const o of Object.values(L)){
@@ -532,7 +540,8 @@ function openItems(){
     if(act||!isMem){for(const e of E){const due=contribDue(e,o.pid);if(!due)continue;soll+=due;const v=e.contrib?.[o.pid]||0;paid+=isMem?Math.min(v,due):v;if(!v)missing.push(e)}}
     const oc=r2(Math.max(0,soll-paid));
     const os=r2(o.open);
-    if(oc>0.004||os>0.004||os<-0.004)out.push({pid:o.pid,name:o.name,guest:o.guest,strafen:os,beitr:oc,nBeitr:Math.round(oc/unit*100)/100,missing:(n=>n>0?missing.slice(-n):[])(Math.ceil(oc/unit-1e-9)),total:r2(Math.max(0,os)+oc)});
+    let fo=0;const fmissing=[];for(const c of CL){const due=chgDue(c,o.pid);if(!due)continue;const v=Math.min(c.paid?.[o.pid]||0,due);if(v<due-0.004){fo+=due-v;fmissing.push(c)}}fo=r2(fo);
+    if(oc>0.004||os>0.004||os<-0.004||fo>0.004)out.push({pid:o.pid,name:o.name,guest:o.guest,strafen:os,beitr:oc,ford:fo,fmissing,nBeitr:Math.round(oc/unit*100)/100,missing:(n=>n>0?missing.slice(-n):[])(Math.ceil(oc/unit-1e-9)),total:r2(Math.max(0,os)+oc+fo)});
   }
   return out.sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));
 }
@@ -542,15 +551,16 @@ function personList(){
   const L=ledger(),O={};for(const o of openItems())O[o.pid]=o;
   const ids=new Set([...Object.keys(L),...Object.keys(O)]);
   return [...ids].map(pid=>{const l=L[pid]||{pid,name:O[pid]?.name||pid,open:0,guest:pid.startsWith('g-')};const o=O[pid];
-    return {pid,name:l.name,guest:l.guest,inactive:l.inactive,strafen:r2(l.open||0),beitr:o?.beitr||0,missing:o?.missing||[]}})
-    .filter(p=>!p.inactive||Math.abs(p.strafen)>0.004||p.beitr>0.004);
+    return {pid,name:l.name,guest:l.guest,inactive:l.inactive,strafen:r2(l.open||0),beitr:o?.beitr||0,missing:o?.missing||[],ford:o?.ford||0,fmissing:o?.fmissing||[]}})
+    .filter(p=>!p.inactive||Math.abs(p.strafen)>0.004||p.beitr>0.004||p.ford>0.004);
 }
 function openPay(pid){
-  const list=personList().sort((a,b)=>(a.guest-b.guest)||((b.strafen+b.beitr>0.004)-(a.strafen+a.beitr>0.004))||a.name.localeCompare(b.name));
-  if(!pid)pid=list.find(o=>o.strafen+o.beitr>0.004)?.pid||list[0]?.pid;
+  const OPN=o=>r2(Math.max(0,o.strafen)+o.beitr+(o.ford||0));
+  const list=personList().sort((a,b)=>(a.guest-b.guest)||((OPN(b)>0.004)-(OPN(a)>0.004))||a.name.localeCompare(b.name));
+  if(!pid)pid=list.find(o=>OPN(o)>0.004)?.pid||list[0]?.pid;
   dialog(`<h2>Kassieren</h2>
-    <label class="fld">Person<select class="inp" id="pP">${list.map(o=>`<option value="${esc(o.pid)}" ${o.pid===pid?'selected':''}>${esc(o.name)}${o.guest?' (Gast)':''}${o.strafen+o.beitr>0.004?' · offen '+eur(Math.max(0,o.strafen)+o.beitr):''}</option>`).join('')}</select></label>
-    <div class="banner"><div class="sum-line"><span>Offene Beiträge</span><b class="num" id="pB"></b></div><div class="sum-line"><span>Offene Strafen</span><b class="num" id="pS"></b></div><div class="sum-line" style="border-top:1px solid var(--line);padding-top:4px"><span>Zusammen</span><b class="num" id="pT"></b></div>
+    <label class="fld">Person<select class="inp" id="pP">${list.map(o=>`<option value="${esc(o.pid)}" ${o.pid===pid?'selected':''}>${esc(o.name)}${o.guest?' (Gast)':''}${OPN(o)>0.004?' · offen '+eur(OPN(o)):''}</option>`).join('')}</select></label>
+    <div class="banner"><div class="sum-line"><span>Offene Beiträge</span><b class="num" id="pB"></b></div><div class="sum-line" id="pFL"><span>Offene Forderungen</span><b class="num" id="pF"></b></div><div class="sum-line"><span>Offene Strafen</span><b class="num" id="pS"></b></div><div class="sum-line" style="border-top:1px solid var(--line);padding-top:4px"><span>Zusammen</span><b class="num" id="pT"></b></div>
       <button class="btn small" id="pHist" style="margin-top:6px">Woraus setzt sich das zusammen?</button></div>
     <label class="fld">Erhalten (€)<input class="inp" id="pAmt" inputmode="decimal"></label>
     <div class="row" id="pQuick"></div>
@@ -561,26 +571,29 @@ function openPay(pid){
     const q=s=>box.querySelector(s);let P=null;
     const alloc=()=>{const got=r2(parseNum(q('#pAmt').value)||0);let rest=got;const evs=[];
       for(const e of P.missing){const d=contribDue(e,P.pid)||contribAmt(e,P.pid);if(rest+1e-9<d)break;evs.push([e,d]);rest=r2(rest-d)}
+      const chs=[];for(const c of P.fmissing){const d=r2(chgDue(c,P.pid)-(c.paid?.[P.pid]||0));if(rest+1e-9<d)break;chs.push([c,d]);rest=r2(rest-d)}
       const sOpen=Math.max(0,P.strafen);const toS=r2(Math.min(rest,sOpen));rest=r2(rest-toS);
       const don=q('#pDon').checked?rest:0;const credit=r2(rest-don);
-      return {got,evs,cB:r2(evs.reduce((s,x)=>s+x[1],0)),amount:r2(toS+credit),toS,don,credit}};
+      return {got,evs,chs,cB:r2(evs.reduce((s,x)=>s+x[1],0)),cF:r2(chs.reduce((s,x)=>s+x[1],0)),amount:r2(toS+credit),toS,don,credit}};
     const calc=()=>{const a=alloc();
-      q('#pRes').innerHTML=a.got?`<b>Aufteilung:</b><br>Beiträge: <b class="num">${eur(a.cB)}</b>${a.evs.length?' ('+a.evs.map(x=>dshort(x[0].date)).join(', ')+')':''}<br>Strafen: <b class="num">${eur(a.toS)}</b>${a.credit>0.004?`<br>Guthaben: <b class="num">${eur(a.credit)}</b>`:''}${a.don>0.004?`<br>Spende: <b class="num">${eur(a.don)}</b>`:''}<br><span class="muted">Danach offen: ${eur(r2(P.beitr-a.cB+Math.max(0,P.strafen)-a.toS))}</span>`:'Betrag eingeben.';return a};
-    const upd=()=>{P=list.find(o=>o.pid===q('#pP').value);const so=Math.max(0,P.strafen),tot=r2(so+P.beitr);
+      q('#pRes').innerHTML=a.got?`<b>Aufteilung:</b><br>Beiträge: <b class="num">${eur(a.cB)}</b>${a.evs.length?' ('+a.evs.map(x=>dshort(x[0].date)).join(', ')+')':''}${a.chs.length?`<br>Forderungen: <b class="num">${eur(a.cF)}</b> (${a.chs.map(x=>esc(x[0].title)).join(', ')})`:''}<br>Strafen: <b class="num">${eur(a.toS)}</b>${a.credit>0.004?`<br>Guthaben: <b class="num">${eur(a.credit)}</b>`:''}${a.don>0.004?`<br>Spende: <b class="num">${eur(a.don)}</b>`:''}<br><span class="muted">Danach offen: ${eur(r2(P.beitr-a.cB+(P.ford||0)-a.cF+Math.max(0,P.strafen)-a.toS))}</span>`:'Betrag eingeben.';return a};
+    const upd=()=>{P=list.find(o=>o.pid===q('#pP').value);const so=Math.max(0,P.strafen),tot=r2(so+P.beitr+(P.ford||0));
+      q('#pFL').hidden=!(P.ford>0.004);q('#pF').textContent=P.ford>0.004?eur(P.ford)+' ('+P.fmissing.map(c=>c.title).join(', ')+')':'';
       q('#pB').textContent=P.beitr>0.004?eur(P.beitr)+` (${P.missing.length} Abend${P.missing.length===1?'':'e'})`:'–';
       q('#pS').textContent=P.strafen<-0.004?'Guthaben '+eur(-P.strafen):eur(so);q('#pT').textContent=eur(tot);
       const c=tot>0?[tot,Math.ceil(tot),Math.ceil(tot/5)*5,Math.ceil(tot/10)*10]:[5,10,20];
       q('#pQuick').innerHTML=[...new Set(c.map(r2))].map((v,i)=>`<button class="btn small" data-v="${v}">${i===0&&tot>0?'Passend ':''}${eur(v)}</button>`).join('');
-      q('#pQuick').querySelectorAll('button').forEach(b=>b.onclick=()=>{q('#pAmt').value=num(+b.dataset.v);calc()});
-      q('#pAmt').value=tot>0?num(tot):'';calc()};
-    q('#pP').onchange=upd;q('#pAmt').oninput=calc;q('#pDon').onchange=calc;upd();
+      q('#pQuick').querySelectorAll('button').forEach(b=>b.onclick=()=>{q('#pAmt').value=num(+b.dataset.v);q('#pAmt').oninput()});
+      q('#pAmt').value=tot>0?num(tot):'';q('#pDon').checked=true;donTouched=false;calc()};
+    q('#pP').onchange=upd;let donTouched=false;q('#pAmt').oninput=()=>{if(!donTouched){const v=r2(parseNum(q('#pAmt').value)||0),open=OPN(P);q('#pDon').checked=v-open<5}calc()};q('#pDon').onchange=()=>{donTouched=true;calc()};upd();
     q('#pHist').onclick=()=>openHist(P.pid,()=>openPay(P.pid));
     q('#pSave').onclick=async()=>{const a=calc();if(a.got<=0){toast('Bitte Betrag eingeben');return}q('#pSave').disabled=true;
       const date=q('#pDate').value||today();
       a.evs.forEach(([e,d])=>patchEv(e.id,{contrib:{[P.pid]:d}}));
-      const contribs={};a.evs.forEach(([e,d])=>contribs[e.id]=d);
-      const ok=await safe(()=>db.collection('payments').add({pid:P.pid,name:P.name,amount:a.amount,donation:a.don,date,received:a.got,contribs,note:''}),'Speichern fehlgeschlagen');
-      if(ok){closeDlg();toast(`${eur(a.got)} kassiert`+(a.cB?` · ${eur(a.cB)} Beiträge`:'')+(a.toS?` · ${eur(a.toS)} Strafen`:''))}else q('#pSave').disabled=false};
+      const contribs={};a.evs.forEach(([e,d])=>contribs[e.id]=d);const charges={};a.chs.forEach(([c,d])=>charges[c.id]=d);
+      const ok=await safe(()=>db.collection('payments').add({pid:P.pid,name:P.name,amount:a.amount,donation:a.don,date,received:a.got,credit:a.credit,contribs,charges,note:''}),'Speichern fehlgeschlagen');
+      if(ok)for(const [c,d] of a.chs)db.doc('charges/'+c.id).update({paid:{[P.pid]:r2((c.paid?.[P.pid]||0)+d)}}).catch(()=>toast('Forderung konnte nicht als bezahlt markiert werden'));
+      if(ok){closeDlg();toast(`${eur(a.got)} kassiert`+(a.cB?` · ${eur(a.cB)} Beiträge`:'')+(a.cF?` · ${eur(a.cF)} Forderungen`:'')+(a.toS?` · ${eur(a.toS)} Strafen`:''))}else q('#pSave').disabled=false};
   });
 }
 function penBreak(ev,r,price){
@@ -599,15 +612,19 @@ function openHist(pid,back){
     const due=contribDue(e,pid);if(!due)continue;const v=e.contrib?.[pid]||0,lk=LK[e.id+'|'+pid];
     if(v&&!lk)continue; // früher direkt abgehakt: Beitrag und Bezahlung heben sich auf
     T.push({date:e.date,kind:'ev',tag:'Beitrag',amt:due,text:`Beitrag Kegelabend ${dshort(e.date)}`+(!v?' · noch offen':lk.startsWith('cred')?' · mit Guthaben verrechnet':' · bezahlt mit der Zahlung vom '+dshort(pays[lk.slice(4)]?.date||e.date))})}
+  for(const c of chgList()){const due=chgDue(c,pid);if(!due)continue;const v=c.paid?.[pid]||0,lk=LK['c:'+c.id+'|'+pid];
+    if(v>=due-0.004&&!lk)continue; // direkt als bezahlt markiert: hebt sich auf
+    T.push({date:c.date,kind:'ev',tag:'Forderung',amt:due,text:esc(c.title||'Forderung')+(c.note?' · '+esc(c.note):'')+(v<due-0.004?' · noch offen':lk.startsWith('cred')?' · mit Guthaben verrechnet':' · bezahlt mit der Zahlung vom '+dshort(pays[lk.slice(4)]?.date||c.date))})}
   for(const p of Object.values(pays)){if(p.pid!==pid)continue;
     if(p.kind==='donation'){T.push({date:p.date,kind:'pay',tag:'Spende',amt:0,info:p.donation||0,infoL:'gespendet',text:'Spende an die Kasse'+(p.note?' · '+esc(p.note):'')+' – ändert den offenen Betrag nicht'});continue}
     if(p.kind==='credit'){T.push({date:p.date,kind:'pay',tag:'Guthaben → Beitrag',amt:0,info:Math.abs(p.amount||0),text:esc(p.note||'Guthaben für Beitrag verwendet')+' – kein Geld geflossen, das Guthaben wird kleiner'});continue}
-    const cb=Object.values(p.contribs||{}).reduce((a,b)=>a+(b||0),0);
-    const parts=[];if(cb)parts.push(`Beiträge ${Object.keys(p.contribs).map(eid=>evs[eid]?.date||'').sort().map(d=>d?dshort(d):'?').join(', ')}: ${eur(cb)}`);if(cb&&(p.amount||0)>0.004)parts.push(`Strafen: ${eur(p.amount)}`);
+    const cb=Object.values(p.contribs||{}).reduce((a,b)=>a+(b||0),0)+Object.values(p.charges||{}).reduce((a,b)=>a+(b||0),0);
+    const parts=[];if(Object.keys(p.contribs||{}).length)parts.push(`Beiträge ${Object.keys(p.contribs).map(eid=>evs[eid]?.date||'').sort().map(d=>d?dshort(d):'?').join(', ')}: ${eur(Object.values(p.contribs).reduce((a,b)=>a+(b||0),0))}`);
+    for(const [cid,v] of Object.entries(p.charges||{}))parts.push(`${esc(chg[cid]?.title||'Forderung')}: ${eur(v)}`);if((cb||p.credit)&&(p.amount||0)-(p.credit||0)>0.004)parts.push(`Strafen: ${eur((p.amount||0)-(p.credit||0))}`);if(p.credit>0.004)parts.push(`Guthaben: ${eur(p.credit)}`);
     T.push({date:p.date,kind:'pay',tag:p.kind==='advance'?'Bahn vorgestreckt':'Zahlung',amt:-r2((p.amount||0)+cb),don:p.donation||0,text:p.kind==='advance'?'Gutschrift: Bahn vorgestreckt':`Zahlung ${eur(r2((p.amount||0)+cb+(p.donation||0)))}`+(parts.length?' · davon '+parts.join(' · '):'')+(p.note?' · '+esc(p.note):'')})}
   T.sort((a,b)=>a.date.localeCompare(b.date)||(a.kind==='ev'?-1:1));
   let run=0,lastZero=-1;T.forEach((t,i)=>{run=r2(run+t.amt);t.run=run;if(Math.abs(run)<=0.004)lastZero=i});
-  const o=personList().find(x=>x.pid===pid)||{name:pid,beitr:0,missing:[],strafen:run};
+  const o=personList().find(x=>x.pid===pid)||{name:pid,beitr:0,missing:[],ford:0,fmissing:[],strafen:run};
   const name=o.name;
   const draw=box=>{const all=box.dataset.all==='1';const S=all?T:T.slice(lastZero+1);
     box.querySelector('#hList').innerHTML=(S.length?S.map((t,k)=>`<tr class="clickrow" data-hk="${k}"><td>${dshort(t.date)} <span class="muted small">${t.tag}</span></td><td class="r num ${t.info?'muted':t.amt>0?'pos':'okc'}">${t.info?`<span class="small">${t.infoL||'verrechnet'}</span> ${eur(t.info)}`:`<b>${t.amt>0?'+':'−'} ${eur(Math.abs(t.amt))}</b>`}</td></tr><tr class="hdet" data-hd="${k}" hidden><td colspan="2" class="muted small">${t.text}${t.det?' · '+t.det:''}${t.don?' · + Spende '+eur(t.don):''}</td></tr>`).join(''):`<tr><td colspan="2" class="muted">Seit dem letzten Ausgleich keine Buchungen.</td></tr>`);
@@ -615,12 +632,13 @@ function openHist(pid,back){
     box.querySelector('#hTog').textContent=all?'Nur seit letztem Ausgleich':'Ganze Historie ('+T.length+' Einträge)';
     box.querySelector('#hTog').hidden=lastZero<0&&!all};
   dialog(`<div class="row"><h2>Historie: ${esc(name)}</h2><span class="spacer"></span><button class="btn small" id="hTog"></button></div>
-    <p class="muted small" style="margin:0">+ Strafen und Beiträge erhöhen den offenen Betrag, − Zahlungen verringern ihn. Zeile antippen für Details.</p>
+    <p class="muted small" style="margin:0">+ Strafen, Beiträge und Forderungen erhöhen den offenen Betrag, − Zahlungen verringern ihn. Zeile antippen für Details.</p>
     <div class="tbl-wrap" style="max-height:52vh;overflow:auto"><table><thead><tr><th>Datum</th><th class="r">Betrag</th></tr></thead><tbody id="hList"></tbody></table></div>
     <div class="banner"><div class="sum-line"><span>Offene Strafen</span><b class="num">${o.strafen<-0.004?'Guthaben '+eur(-o.strafen):eur(o.strafen)}</b></div>
+      ${o.ford>0.004?`<div class="sum-line"><span>Offene Forderungen</span><b class="num">${eur(o.ford)} (${o.fmissing.map(c=>esc(c.title)).join(', ')})</b></div>`:''}
       <div class="sum-line"><span>Offene Beiträge</span><b class="num">${o.beitr>0.004?eur(o.beitr)+' ('+o.missing.map(e=>dshort(e.date)).join(', ')+')':'–'}</b></div>
-      <div class="sum-line" style="border-top:1px solid var(--line);padding-top:4px">${(()=>{const z=r2(o.strafen+o.beitr);return z<-0.004?`<span>Guthaben</span><b class="num okc">${eur(-z)}</b>`:`<span>Zusammen offen</span><b class="num">${eur(z)}</b>`})()}</div></div>
-    <div class="row"><span class="spacer"></span>${back?'<button class="btn" id="hBack">Zurück</button>':'<button class="btn" data-close>Schließen</button>'}${Math.max(0,o.strafen)+o.beitr>0.004?`<button class="btn primary" id="hPay">Kassieren</button>`:''}</div>`,box=>{
+      <div class="sum-line" style="border-top:1px solid var(--line);padding-top:4px">${(()=>{const z=r2(o.strafen+o.beitr+(o.ford||0));return z<-0.004?`<span>Guthaben</span><b class="num okc">${eur(-z)}</b>`:`<span>Zusammen offen</span><b class="num">${eur(z)}</b>`})()}</div></div>
+    <div class="row"><span class="spacer"></span>${back?'<button class="btn" id="hBack">Zurück</button>':'<button class="btn" data-close>Schließen</button>'}${Math.max(0,o.strafen)+o.beitr+(o.ford||0)>0.004?`<button class="btn primary" id="hPay">Kassieren</button>`:''}</div>`,box=>{
     box.dataset.all=lastZero<0?'1':'0';draw(box);
     box.querySelector('#hTog').onclick=()=>{box.dataset.all=box.dataset.all==='1'?'0':'1';draw(box)};
     box.querySelector('#hBack')&&(box.querySelector('#hBack').onclick=back);
@@ -723,23 +741,25 @@ function renderStart(){
 }
 function renderOffen(){
   const all=openItems();const td=today();const it=all.filter(o=>ui.showGuests||!o.guest),hidG=all.filter(o=>o.guest&&!ui.showGuests);
-  const sS=it.reduce((s,o)=>s+Math.max(0,o.strafen),0),sB=it.reduce((s,o)=>s+o.beitr,0);
+  const sS=it.reduce((s,o)=>s+Math.max(0,o.strafen),0),sB=it.reduce((s,o)=>s+o.beitr,0),sF=r2(it.reduce((s,o)=>s+(o.ford||0),0));const hasF=all.some(o=>o.ford>0.004);
   let h=`<div class="kpis">
-    <div class="kpi main"><div class="l">Offen gesamt</div><div class="v num">${eur(sS+sB)}</div></div>
+    <div class="kpi main"><div class="l">Offen gesamt</div><div class="v num">${eur(sS+sB+sF)}</div></div>
     <div class="kpi"><div class="l">Offene Strafen</div><div class="v num">${eur(sS)}</div></div>
     <div class="kpi"><div class="l">Offene Beiträge bis ${dshort(td)}</div><div class="v num">${eur(sB)}</div></div>
+    ${hasF?`<div class="kpi"><div class="l">Offene Forderungen</div><div class="v num">${eur(sF)}</div></div>`:''}
     <div class="kpi"><div class="l">Personen mit offenem Betrag</div><div class="v num">${it.filter(o=>o.total>0.004).length}</div></div></div>
   <div class="card"><div class="row" style="margin-bottom:8px"><h2>Wer schuldet was?</h2><span class="spacer"></span><label class="row small muted"><input type="checkbox" data-guests ${ui.showGuests?'checked':''}> Gäste anzeigen</label><button class="btn" data-act="copyopen">Liste kopieren</button></div>
-  <div class="tbl-wrap"><table class="otbl"><thead><tr><th>Name</th><th class="r">Offene Strafen</th><th class="r">Offene Beiträge</th><th>Beitrag fehlt</th><th class="r">Gesamt</th><th></th></tr></thead><tbody>
+  <div class="tbl-wrap"><table class="otbl"><thead><tr><th>Name</th><th class="r">Offene Strafen</th><th class="r">Offene Beiträge</th><th>Beitrag fehlt</th>${hasF?'<th class="r">Forderungen</th>':''}<th class="r">Gesamt</th><th></th></tr></thead><tbody>
   ${it.map(o=>`<tr class="clickrow" data-act="hist" data-pid="${esc(o.pid)}" title="Historie anzeigen"><td><b>${esc(o.name)}</b>${o.guest?'<span class="tag">Gast</span>':''}</td>
     <td class="r num ${o.strafen>0.004?'pos':o.strafen<-0.004?'neg':''}">${o.strafen<-0.004?'Guthaben '+eur(-o.strafen):eur(o.strafen)}</td>
     <td class="r num ${o.beitr>0.004?'pos':''}">${o.beitr>0.004?eur(o.beitr):'–'}</td>
     <td class="small muted miss" title="${o.missing.map(e=>dshort(e.date)).join(', ')}">${o.missing.length?(o.missing.length===1?dshort(o.missing[0].date):o.missing.length+' Abende'):''}</td>
+    ${hasF?`<td class="r num ${o.ford>0.004?'pos':''}" title="${esc(o.fmissing.map(c=>c.title).join(', '))}">${o.ford>0.004?eur(o.ford):'–'}</td>`:''}
     <td class="r num"><b>${eur(o.total)}</b></td>
-    <td class="r"><div class="row" style="flex-wrap:nowrap;justify-content:flex-end">${o.total>0.004?`<button class="btn small primary" data-act="pay" data-pid="${esc(o.pid)}">Kassieren</button>`:''}</div></td></tr>`).join('')||'<tr><td colspan="6" class="muted">Niemand hat offene Beträge.</td></tr>'}
-  <tr><td><b>Summe</b></td><td class="r num"><b>${eur(sS)}</b></td><td class="r num"><b>${eur(sB)}</b></td><td></td><td class="r num"><b>${eur(sS+sB)}</b></td><td></td></tr>
+    <td class="r"><div class="row" style="flex-wrap:nowrap;justify-content:flex-end">${o.total>0.004?`<button class="btn small primary" data-act="pay" data-pid="${esc(o.pid)}">Kassieren</button>`:''}</div></td></tr>`).join('')||'<tr><td colspan="7" class="muted">Niemand hat offene Beträge.</td></tr>'}
+  <tr><td><b>Summe</b></td><td class="r num"><b>${eur(sS)}</b></td><td class="r num"><b>${eur(sB)}</b></td><td></td>${hasF?`<td class="r num"><b>${eur(sF)}</b></td>`:''}<td class="r num"><b>${eur(sS+sB+sF)}</b></td><td></td></tr>
   </tbody></table></div>${guestHint(hidG,o=>o.total)}
-  <p class="muted small">Beiträge: ${eur(cfg.contribAmount||5)} für jeden angelegten Kegelabend, an dem die Person in der Liste stand (auch ausgefallene bis heute), abzüglich bereits gezahlter Beiträge. Strafen: alle Abende abzüglich Zahlungen. Der laufende Abend ist schon enthalten. Zeile antippen = Historie.</p></div>`;
+  <p class="muted small">Beiträge: ${eur(cfg.contribAmount||5)} für jeden angelegten Kegelabend, an dem die Person in der Liste stand (auch ausgefallene bis heute), abzüglich bereits gezahlter Beiträge. Strafen: alle Abende abzüglich Zahlungen.${hasF?' Forderungen: Beträge außerhalb der Kegelabende, z. B. Weihnachtsfeier.':''} Der laufende Abend ist schon enthalten. Zeile antippen = Historie.</p></div>`;
   return h;
 }
 function openContribPay(pid){
@@ -783,6 +803,74 @@ function renderKasse(){
   return h;
 }
 
+function renderForderungen(){
+  const L=chgList().slice().reverse();
+  const row=c=>{const ids=Object.keys(c.people||{}).filter(pid=>chgDue(c,pid));const paid=ids.filter(pid=>(c.paid?.[pid]||0)>=chgDue(c,pid)-0.004);
+    const open=r2(ids.reduce((s,pid)=>s+Math.max(0,chgDue(c,pid)-(c.paid?.[pid]||0)),0));const amts=[...new Set(ids.map(pid=>chgDue(c,pid)))];
+    return `<tr class="clickrow" data-act="chgopen" data-cid="${esc(c.id)}"><td class="num">${dshort(c.date)}</td><td><b>${esc(c.title||'ohne Titel')}</b>${c.note?`<div class="muted small">${esc(c.note)}</div>`:''}</td>
+      <td class="r num">${amts.length===1?eur(amts[0]):'versch.'}</td><td class="r num">${paid.length} / ${ids.length}</td><td class="r num ${open>0.004?'pos':'okc'}"><b>${open>0.004?eur(open):'erledigt'}</b></td></tr>`};
+  return `<div class="card"><div class="row" style="margin-bottom:8px"><h2>Forderungen</h2><span class="spacer"></span><button class="btn primary" data-act="chgnew">+ Neue Forderung</button></div>
+    <p class="muted small" style="margin:0 0 8px">Beträge außerhalb der Kegelabende, die jeder (oder einzelne) zahlen sollen – z. B. „Weihnachtsfeier: jeder 10 €“. Sie erscheinen bei „Offene Beträge“ und werden beim Kassieren mit erfasst.</p>
+    ${L.length?`<div class="tbl-wrap"><table><thead><tr><th>Datum</th><th>Wofür</th><th class="r">Pro Person</th><th class="r">Bezahlt</th><th class="r">Offen</th></tr></thead><tbody>${L.map(row).join('')}</tbody></table></div>`
+      :`<div class="empty muted" style="padding:18px 4px">Noch keine Forderungen. Mit „+ Neue Forderung“ legst du z. B. einen Pauschalbetrag für die Weihnachtsfeier an.</div>`}</div>`;
+}
+function openChgEdit(cid){
+  const c=cid?chg[cid]:null;const M=members(false);const cur=c?Object.entries(c.people||{}).filter(([,p])=>!p.removed):[];
+  const ids=new Set([...M.map(m=>m.id),...cur.map(([pid])=>pid)]);
+  const amt0=c?.amount??10;
+  dialog(`<h2>${c?'Forderung bearbeiten':'Neue Forderung'}</h2>
+    <label class="fld">Wofür?<input class="inp" id="fT" placeholder="z. B. Weihnachtsfeier" value="${esc(c?.title||'')}"></label>
+    <div class="row"><label class="fld">Betrag pro Person (€)<input class="inp narrow" id="fA" inputmode="decimal" value="${num(amt0)}"></label><label class="fld">Datum<input class="inp" type="date" id="fD" value="${c?.date||today()}"></label></div>
+    <label class="fld">Notiz (optional)<input class="inp" id="fN" value="${esc(c?.note||'')}" placeholder="z. B. Beschluss vom 14.12."></label>
+    <div class="row"><b>Wer muss zahlen?</b><span class="spacer"></span><button class="btn small" id="fAll">alle</button><button class="btn small" id="fNone">keiner</button></div>
+    <div class="fgrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px">${[...ids].map(pid=>{const paid=(c?.paid?.[pid]||0)>0;const on=c?!!c.people?.[pid]&&!c.people[pid].removed:true;
+      return `<label class="row small"><input type="checkbox" data-fp="${esc(pid)}" ${on?'checked':''} ${paid?'disabled title="hat schon bezahlt"':''}> ${esc(cfg.members?.[pid]?.name||c?.people?.[pid]?.name||pid)}${paid?' ✓':''}</label>`}).join('')}</div>
+    <div class="banner small" id="fSum"></div>
+    <div class="row"><span class="spacer"></span><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="fS">Speichern</button></div>`,box=>{
+    const q=x=>box.querySelector(x);const sel=()=>[...box.querySelectorAll('[data-fp]:checked')].map(i=>i.dataset.fp);
+    const upd=()=>{const n=sel().length,a=r2(parseNum(q('#fA').value));q('#fSum').innerHTML=`${n} Person${n===1?'':'en'} × ${eur(a)} = <b class="num">${eur(n*a)}</b>`};
+    box.querySelectorAll('[data-fp]').forEach(i=>i.onchange=upd);q('#fA').oninput=upd;
+    q('#fAll').onclick=()=>{box.querySelectorAll('[data-fp]').forEach(i=>{if(!i.disabled)i.checked=true});upd()};
+    q('#fNone').onclick=()=>{box.querySelectorAll('[data-fp]').forEach(i=>{if(!i.disabled)i.checked=false});upd()};upd();
+    q('#fS').onclick=async()=>{const title=q('#fT').value.trim(),amount=r2(parseNum(q('#fA').value)),date=q('#fD').value||today();const P=sel();
+      if(!title){toast('Bitte angeben, wofür');return}if(amount<=0){toast('Bitte Betrag eingeben');return}if(!P.length){toast('Bitte mindestens eine Person wählen');return}
+      const people={};for(const pid of ids){const was=c?.people?.[pid];const paid=(c?.paid?.[pid]||0)>0;
+        if(P.includes(pid)||paid)people[pid]={name:cfg.members?.[pid]?.name||was?.name||pid,amount:paid&&was?(was.amount??c.amount):amount,removed:false};
+        else if(was)people[pid]={...was,removed:true}}
+      const doc={title,amount,date,note:q('#fN').value.trim(),people};
+      const ok=await safe(()=>cid?db.doc('charges/'+cid).update(doc):db.doc('charges/c'+Date.now().toString(36)).set({...doc,paid:{}}),'Speichern fehlgeschlagen');
+      if(ok){closeDlg();toast(cid?'Forderung gespeichert':`Forderung angelegt: ${P.length} × ${eur(amount)}`)}};
+  });
+}
+function openChgView(cid){
+  const c0=chg[cid];if(!c0)return;const c={id:cid,...c0};const LK=linkedContribs();
+  const ids=Object.keys(c.people||{}).filter(pid=>chgDue(c,pid)).sort((a,b)=>chgName(c,a).localeCompare(chgName(c,b)));
+  const st=pid=>{const due=chgDue(c,pid),v=c.paid?.[pid]||0,lk=LK['c:'+cid+'|'+pid];
+    if(v>=due-0.004)return lk?(lk.startsWith('cred')?'aus Guthaben':'kassiert '+dshort(pays[lk.slice(4)]?.date)):'bezahlt';return v>0?'teilweise ('+eur(v)+')':'offen'};
+  const open=r2(ids.reduce((s,pid)=>s+Math.max(0,chgDue(c,pid)-(c.paid?.[pid]||0)),0));
+  const anyLinked=ids.some(pid=>LK['c:'+cid+'|'+pid]);
+  dialog(`<div class="row"><h2>${esc(c.title||'Forderung')}</h2><span class="spacer"></span><span class="muted">${dshort(c.date)}</span></div>
+    ${c.note?`<p class="muted small" style="margin:0">${esc(c.note)}</p>`:''}
+    <div class="tbl-wrap" style="max-height:50vh;overflow:auto"><table><thead><tr><th>Name</th><th class="r">Betrag</th><th>Status</th><th></th></tr></thead><tbody>
+    ${ids.map(pid=>{const s=st(pid),due=chgDue(c,pid),lk=LK['c:'+cid+'|'+pid],done=(c.paid?.[pid]||0)>=due-0.004;
+      return `<tr><td><b>${esc(chgName(c,pid))}</b></td><td class="r num">${eur(due)}</td><td class="small ${done?'okc':'pos'}">${s}</td>
+      <td class="r"><div class="row" style="flex-wrap:nowrap;justify-content:flex-end">${done?(lk?'':`<button class="btn small" data-fu="${esc(pid)}">zurücknehmen</button>`):`<button class="btn small" data-fb="${esc(pid)}" title="Bar erhalten, ohne Kassieren-Dialog">bezahlt</button><button class="btn small primary" data-fk="${esc(pid)}">Kassieren</button>`}</div></td></tr>`}).join('')}
+    </tbody></table></div>
+    <div class="banner"><div class="sum-line"><span>Noch offen</span><b class="num">${eur(open)}</b></div></div>
+    <div class="row"><button class="btn danger" id="fDel">Löschen</button><button class="btn" id="fEd">Bearbeiten</button><span class="spacer"></span><button class="btn" data-close>Schließen</button></div>`,box=>{
+    box.querySelectorAll('[data-fb]').forEach(b=>b.onclick=async()=>{const pid=b.dataset.fb;if(await safe(()=>db.doc('charges/'+cid).update({paid:{[pid]:chgDue(c,pid)}}),'Speichern fehlgeschlagen')){toast(chgName(c,pid)+': bezahlt');setTimeout(()=>openChgView(cid),400)}});
+    box.querySelectorAll('[data-fu]').forEach(b=>b.onclick=async()=>{const pid=b.dataset.fu;if(await safe(()=>db.doc('charges/'+cid).update({paid:{[pid]:0}}),'Speichern fehlgeschlagen'))setTimeout(()=>openChgView(cid),400)});
+    box.querySelectorAll('[data-fk]').forEach(b=>b.onclick=()=>openPay(b.dataset.fk));
+    box.querySelector('#fEd').onclick=()=>openChgEdit(cid);
+    box.querySelector('#fDel').onclick=()=>{
+      if(anyLinked){dialog(`<h2>Löschen nicht möglich</h2><p style="margin:0">Für diese Forderung wurde schon über „Kassieren“ oder aus Guthaben bezahlt. Lösche zuerst diese Zahlungen im Kassenbuch – sonst stimmt die Kasse nicht mehr.</p><div class="row"><span class="spacer"></span><button class="btn" data-close>OK</button></div>`);return}
+      const paidSum=r2(ids.reduce((s,pid)=>s+(c.paid?.[pid]||0),0));
+      dialog(`<h2>Forderung löschen?</h2><p style="margin:0"><b>${esc(c.title)}</b> wird für alle entfernt.${paidSum?` Die schon als bezahlt markierten ${eur(paidSum)} verschwinden dann auch aus dem Kassenbuch.`:''}</p>
+        <div class="row"><span class="spacer"></span><button class="btn" data-close>Abbrechen</button><button class="btn danger" id="fY">Löschen</button></div>`,bx=>{
+        bx.querySelector('#fY').onclick=async()=>{if(await safe(()=>db.doc('charges/'+cid).delete(),'Löschen fehlgeschlagen')){closeDlg();toast('Forderung gelöscht')}}});
+    };
+  });
+}
 function renderBeitraege(){
   const E=evList();const M=members(false);const amt=cfg.contribAmount||5;
   const years=[...new Set(E.map(e=>e.date.slice(0,4)))];const year=ui.year&&years.includes(ui.year)?ui.year:years[years.length-1];
@@ -1053,6 +1141,8 @@ document.addEventListener('click',async e=>{
     case 'exportdl':{const blob=new Blob([JSON.stringify(exportData(),null,1)],{type:'application/json'});const a2=document.createElement('a');a2.href=URL.createObjectURL(blob);a2.download='kegelkasse-backup-'+today()+'.json';document.body.appendChild(a2);a2.click();setTimeout(()=>{URL.revokeObjectURL(a2.href);a2.remove()},500);break}
     case 'importdlg':openImport();break;
     case 'recon':openRecon();break;
+    case 'chgnew':openChgEdit();break;
+    case 'chgopen':openChgView(b.dataset.cid);break;
     case 'lane':openLane();break;
     case 'wipedlg':openWipe();break;
     case 'logout':if(fbAuth)fbAuth.signOut();break;
@@ -1206,15 +1296,22 @@ function openCash(type){
 }
 function openDelEntry(kind,id){
   const it=kind==='pay'?pays[id]:cash[id];if(!it)return;
-  const cb=kind==='pay'?Object.values(it.contribs||{}).reduce((a,b)=>a+(b||0),0):0;
-  dialog(`<h2>Eintrag löschen?</h2><p style="margin:0">${kind==='pay'?`Zahlung von <b>${esc(it.name)}</b> über <b class="num">${eur((it.amount||0)+(it.donation||0)+cb)}</b> vom ${dshort(it.date)}${cb?`<br><span class="muted small">Die damit bezahlten Beiträge (${eur(cb)}) werden wieder offen.</span>`:''}`:`${esc(it.reason)} · <b class="num">${eur(it.amount)}</b> vom ${dshort(it.date)}`}</p>
+  const cb=kind==='pay'?Object.values(it.contribs||{}).reduce((a,b)=>a+(b||0),0)+Object.values(it.charges||{}).reduce((a,b)=>a+(b||0),0):0;
+  dialog(`<h2>Eintrag löschen?</h2><p style="margin:0">${kind==='pay'?`Zahlung von <b>${esc(it.name)}</b> über <b class="num">${eur((it.amount||0)+(it.donation||0)+cb)}</b> vom ${dshort(it.date)}${cb?`<br><span class="muted small">Die damit bezahlten Beiträge/Forderungen (${eur(cb)}) werden wieder offen.</span>`:''}`:`${esc(it.reason)} · <b class="num">${eur(it.amount)}</b> vom ${dshort(it.date)}`}</p>
     <div class="row"><span class="spacer"></span><button class="btn" data-close>Abbrechen</button><button class="btn danger" id="dY">Löschen</button></div>`,box=>{
     box.querySelector('#dY').onclick=async()=>{if(await safe(()=>db.doc((kind==='pay'?'payments/':'cashbook/')+id).delete(),'Löschen fehlgeschlagen')){
-      if(kind==='pay')for(const eid of Object.keys(it.contribs||{}))if(evs[eid])patchEv(eid,{contrib:{[it.pid]:0}});closeDlg()}};
+      if(kind==='pay')for(const eid of Object.keys(it.contribs||{}))if(evs[eid])patchEv(eid,{contrib:{[it.pid]:0}});
+      if(kind==='pay')for(const [cid,v] of Object.entries(it.charges||{}))if(chg[cid])db.doc('charges/'+cid).update({paid:{[it.pid]:Math.max(0,r2((chg[cid].paid?.[it.pid]||0)-v))}}).catch(()=>{});closeDlg()}};
   });
 }
 function contribClick(eid,pid){
   const ev=getEv(eid);const v=ev.contrib?.[pid]||0;const amt=contribAmt(ev,pid);
+  const lk=v&&linkedContribs()[eid+'|'+pid];
+  if(lk){const pp=pays[lk.slice(lk.indexOf(':')+1)];
+    dialog(`<h2>Beitrag ${esc(cfg.members[pid]?.name||ev.people?.[pid]?.name||pid)} · ${dshort(ev.date)}</h2>
+      <p style="margin:0">${lk.startsWith('cred')?'Mit Guthaben verrechnet.':`Bezahlt mit der Zahlung vom ${dshort(pp?.date)} über ${eur(pp?.received??((pp?.amount||0)+(pp?.donation||0)))}.`}</p>
+      <p class="muted small" style="margin:0">${lk.startsWith('cred')?'Das passiert automatisch, solange Guthaben da ist.':'Zum Ändern die Zahlung im Kassenbuch löschen und neu kassieren – dann stimmen Kasse und Beiträge weiter überein.'}</p>
+      <div class="row"><span class="spacer"></span><button class="btn" data-close>Schließen</button></div>`);return}
   if(!v){patchEv(eid,{contrib:{[pid]:amt}});return}
   dialog(`<h2>Beitrag ${esc(cfg.members[pid]?.name||ev.people?.[pid]?.name||pid)} · ${dshort(ev.date)}</h2>
     <label class="fld">Betrag (€)<input class="inp narrow" id="bA" inputmode="decimal" value="${num(v)}"></label>
@@ -1295,8 +1392,8 @@ function openExport(){
 }
 
 /* ---------- Datensicherung ---------- */
-function exportData(){return {app:'kegelkasse',format:1,exported:new Date().toISOString(),config:cfg,evenings:evs,payments:pays,cashbook:cash}}
-window.kkBusy=()=>Object.keys(pending).length>0||Object.values(inflight).some(Boolean)||credBusy;
+function exportData(){return {app:'kegelkasse',format:1,exported:new Date().toISOString(),config:cfg,evenings:evs,payments:pays,cashbook:cash,charges:chg}}
+window.kkBusy=()=>Object.keys(pending).length>0||Object.values(inflight).some(Boolean)||credBusy||!got.chg;
 let credBusy=false,credSig='';
 const repaired=new Set();
 async function repairCredits(){
@@ -1304,22 +1401,28 @@ async function repairCredits(){
   const del=[];
   for(const [id,p] of Object.entries(pays)){if(p.kind!=='credit'||!id.startsWith('cred-'))continue;
     const eid=id.slice(5+String(p.pid).length+1);const e=evs[eid];
-    if(!e||!(e.contrib?.[p.pid]))if(!repaired.has(id)){repaired.add(id);del.push(id)}}
-  for(const id of del){try{await db.doc('payments/'+id).delete()}catch(e){repaired.delete(id)}}
+    const gone=e&&e.status==='cancelled'&&e.date>today(); // abgesagter künftiger Abend: Beitrag entfällt, Guthaben zurück
+    if(!e||!(e.contrib?.[p.pid])||gone)if(!repaired.has(id)){repaired.add(id);del.push([id,gone?eid:null,p.pid])}}
+  for(const [id,p] of Object.entries(pays)){if(p.kind!=='credit'||!p.charge||repaired.has(id))continue;const c=chg[p.charge];
+    if(!c||!(c.paid?.[p.pid]>0)){repaired.add(id);del.push([id,null,p.pid])}}
+  for(const [id,eid,pid] of del){try{await db.doc('payments/'+id).delete();if(eid)await db.doc('evenings/'+eid).update({contrib:{[pid]:0}})}catch(e){repaired.delete(id)}}
   return del.length;
 }
 async function settleCredits(){
   if(credBusy||!cfg||!got.ev||!got.pay||window.kkImporting||window.kkBusy())return;
   credBusy=true;try{if(await repairCredits()){credBusy=false;return}}catch(e){}credBusy=false;
-  const sig=Object.keys(evs).length+'|'+Object.keys(pays).length+'|'+JSON.stringify(Object.values(evs).map(e=>e.contrib||{})).length;if(sig===credSig)return;credSig=sig;
+  const sig=JSON.stringify(personList().map(p=>[p.pid,p.strafen,p.beitr]));if(sig===credSig)return;credSig=sig;
   const jobs=[];
-  for(const p of personList()){let credit=-p.strafen;if(credit<0.004||!p.missing.length)continue;
-    for(const e of [...p.missing].sort((a,b)=>a.date.localeCompare(b.date))){const due=contribDue(e,p.pid)||contribAmt(e,p.pid);if(credit+1e-9<due)break;credit=r2(credit-due);jobs.push([p,e,due])}}
+  for(const p of personList()){let credit=-p.strafen;if(credit<0.004||(!p.missing.length&&!p.fmissing.length))continue;
+    for(const e of [...p.missing].sort((a,b)=>a.date.localeCompare(b.date))){const due=contribDue(e,p.pid)||contribAmt(e,p.pid);if(credit+1e-9<due)break;credit=r2(credit-due);jobs.push([p,e,due])}
+    for(const c of p.fmissing){if(c.paid?.[p.pid])continue;const due=chgDue(c,p.pid);if(credit+1e-9<due)break;credit=r2(credit-due);jobs.push([p,null,due,c])}}
   if(!jobs.length)return;credBusy=true;
-  try{for(const [p,e,due] of jobs){
+  try{for(const [p,e,due,c] of jobs){
+      if(c){await db.doc('payments/credc-'+p.pid+'-'+c.id).set({pid:p.pid,name:p.name,amount:-due,donation:0,date:c.date,kind:'credit',charge:c.id,note:(c.title||'Forderung')+' aus Guthaben bezahlt'});
+        await db.doc('charges/'+c.id).update({paid:{[p.pid]:due}});continue}
       await db.doc('payments/cred-'+p.pid+'-'+e.id).set({pid:p.pid,name:p.name,amount:-due,donation:0,date:e.date,kind:'credit',note:'Beitrag '+dshort(e.date)+' aus Guthaben bezahlt'});
       await db.doc('evenings/'+e.id).update({contrib:{[p.pid]:due}})}
-    toast(jobs.length===1?`Guthaben verrechnet: Beitrag ${jobs[0][0].name}`:`Guthaben mit ${jobs.length} Beiträgen verrechnet`)}catch(e){}finally{credBusy=false}
+    toast(jobs.length===1?`Guthaben verrechnet: ${jobs[0][3]?esc(jobs[0][3].title):'Beitrag'} ${jobs[0][0].name}`:`Guthaben mit ${jobs.length} offenen Posten verrechnet`)}catch(e){}finally{credBusy=false}
 }
 let migDone=false;
 function migrate(){
@@ -1331,7 +1434,7 @@ function migrate(){
   db.doc('config/main').update({penalties:{spaet:{name:'Zu spät abgesagt',price:15,order,noAvg:true,absentOnly:true,active:true,rates:{},from:today()}},mig:{spaet:true}}).catch(()=>{migDone=false});
 }
 function openWipe(){
-  const n=Object.keys(evs).length,np=Object.keys(pays).length,nc=Object.keys(cash).length;
+  const n=Object.keys(evs).length,np=Object.keys(pays).length,nc=Object.keys(cash).length+Object.keys(chg).length;
   dialog(`<h2>Alle Daten löschen</h2><p class="muted" style="margin:0">Löscht auf <b>allen Geräten</b> endgültig: ${n} Abende, ${np} Zahlungen, ${nc} Kassenbuch-Einträge und die Einstellungen (Mitglieder, Strafenkatalog). Danach kannst du eine Sicherung neu importieren.</p>
     <div class="banner small">Tipp: Erst ein Backup herunterladen – Löschen lässt sich nicht rückgängig machen.</div>
     <div class="row"><button class="btn" data-act="exportdl">Backup herunterladen</button></div>
@@ -1343,7 +1446,7 @@ function openWipe(){
     go.onclick=async()=>{go.disabled=true;t.disabled=true;info.hidden=false;window.kkImporting=true;
       for(const k of Object.keys(timers)){clearTimeout(timers[k]);delete timers[k]}
       for(const o of [pending,overlay])for(const k of Object.keys(o))delete o[k];
-      const jobs=[...Object.keys(evs).map(k=>'evenings/'+k),...Object.keys(pays).map(k=>'payments/'+k),...Object.keys(cash).map(k=>'cashbook/'+k),'config/main'];
+      const jobs=[...Object.keys(evs).map(k=>'evenings/'+k),...Object.keys(pays).map(k=>'payments/'+k),...Object.keys(cash).map(k=>'cashbook/'+k),...Object.keys(chg).map(k=>'charges/'+k),'config/main'];
       let done=0,fail=0;
       for(let i=0;i<jobs.length;i+=10){await Promise.all(jobs.slice(i,i+10).map(p=>db.doc(p).delete().then(()=>done++).catch(()=>fail++)));info.textContent=`Lösche … ${done+fail} / ${jobs.length}`}
       window.kkImporting=false;closeDlg();toast(fail?`${done} gelöscht, ${fail} fehlgeschlagen`:`Alle Daten gelöscht (${done} Einträge)`)};
@@ -1365,6 +1468,7 @@ function openImport(){
       for(const [k,v] of Object.entries(data.evenings))jobs.push(['evenings/'+k,v]);
       for(const [k,v] of Object.entries(data.payments||{}))jobs.push(['payments/'+k,v]);
       for(const [k,v] of Object.entries(data.cashbook||{}))jobs.push(['cashbook/'+k,v]);
+      for(const [k,v] of Object.entries(data.charges||{}))jobs.push(['charges/'+k,v]);
       let done=0,fail=0;
       if(data.configMerge&&!data.config)await db.doc('config/main').update(data.configMerge).catch(()=>fail++);
       for(let i=0;i<jobs.length;i+=10){await Promise.all(jobs.slice(i,i+10).map(([p,v])=>db.doc(p).set(v).then(()=>done++).catch(()=>fail++)));info.textContent=`Importiere … ${done+fail} / ${jobs.length}`}
@@ -1422,8 +1526,8 @@ async function initFirebase(){
 }
 
 /* ---------- Routing & Start ---------- */
-const TABS=['start','rad','beschluesse','eingabe','uebersicht','offen','kasse','beitraege','statistik','einstellungen'];
-const TITLES={start:'Start',rad:'Glücksrad',beschluesse:'Beschlüsse',eingabe:'Eingabe',uebersicht:'Abend-Übersicht',offen:'Offene Beträge',kasse:'Kasse',beitraege:'Beiträge',statistik:'Statistik',einstellungen:'Einstellungen'};
+const TABS=['start','rad','beschluesse','eingabe','uebersicht','offen','kasse','beitraege','forderungen','statistik','einstellungen'];
+const TITLES={start:'Start',rad:'Glücksrad',beschluesse:'Beschlüsse',eingabe:'Eingabe',uebersicht:'Abend-Übersicht',offen:'Offene Beträge',kasse:'Kasse',beitraege:'Beiträge',forderungen:'Forderungen',statistik:'Statistik',einstellungen:'Einstellungen'};
 function route(){let h=location.hash.slice(1);if(h==='abend')h='eingabe';ui.tab=TABS.includes(h)?h:(h?'eingabe':'start');closeDrawer();render()}
 function openDrawer(){
   const ev=ui.eid?getEv(ui.eid):null;const d=$('#drawer');
@@ -1434,7 +1538,7 @@ function openDrawer(){
     <div class="dh"><span class="row" style="flex-wrap:nowrap"><span class="logo" style="width:60px;height:60px"><svg viewBox="0 0 640 640" aria-hidden="true"><use href="#lg"/></svg></span><strong class="brandname" style="display:block;font-size:19px;white-space:normal">${esc(cfg?.clubName||'Anrather Pegelkönige')}</strong></span><button class="hamb" data-drawer-close aria-label="Menü schließen">✕</button></div>
     ${L('start','⌂','Startseite')}
     ${G('abend','Kegelabend',(ev?`<div class="evinfo">${dlong(ev.date)} · ${ev.status==='open'?'läuft':ev.status==='cancelled'?'ausgefallen':'abgeschlossen'}</div>`:'')+L('eingabe','✚','Strafen eingeben')+L('uebersicht','≡','Abend-Übersicht')+(ev?B('att','◉','Anwesenheit & Gäste')+B('editev','✎','Abend bearbeiten')+(ev.status==='open'?B('close','✓','Abend abschließen'):B('reopen','↺','Abend wieder öffnen')):'')+B('newev','+','Neuer Abend'),['eingabe','uebersicht'])}
-    ${G('kasse','Kasse',B('pay','€','Kassieren')+L('offen','!','Offene Beträge')+L('kasse','◫','Kassenbuch & Zahlungen')+L('beitraege','▦','Beiträge'),['offen','kasse','beitraege'])}
+    ${G('kasse','Kasse',B('pay','€','Kassieren')+L('offen','!','Offene Beträge')+L('kasse','◫','Kassenbuch & Zahlungen')+L('beitraege','▦','Beiträge')+L('forderungen','✚','Forderungen'),['offen','kasse','beitraege','forderungen'])}
     ${G('verein','Verein',L('beschluesse','§','Beschlüsse')+L('statistik','▲','Statistik')+L('rad','◎','Glücksrad')+L('einstellungen','⚙','Einstellungen'),['beschluesse','statistik','rad','einstellungen'])}
     ${FB&&fbAuth?.currentUser?G('konto','Konto',`<div class="evinfo">${esc(fbAuth.currentUser.email||'')}</div>`+B('logout','⎋','Abmelden'),[]):''}
   </nav>`;
@@ -1463,6 +1567,7 @@ function subscribe(){
   db.collection('evenings').onSnapshot(s=>{const n={};s.docs.forEach(d=>n[d.id]=d.data());evs=n;got.ev=true;ok(s);scheduleRender()},onErr);
   db.collection('payments').onSnapshot(s=>{const n={};s.docs.forEach(d=>n[d.id]=d.data());pays=n;got.pay=true;scheduleRender()},onErr);
   db.collection('cashbook').onSnapshot(s=>{const n={};s.docs.forEach(d=>n[d.id]=d.data());cash=n;got.cash=true;scheduleRender()},onErr);
+  db.collection('charges').onSnapshot(s=>{const n={};s.docs.forEach(d=>n[d.id]=d.data());chg=n;got.chg=true;scheduleRender()},()=>{got.chg=true});
 }
 async function init(){
   route();
