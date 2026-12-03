@@ -237,7 +237,9 @@ tr.absent td{color:var(--muted)}
 .step i{font-style:normal;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:14px}
 .step.dim i{background:var(--line);color:var(--muted)}
 .pstrip{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
-main .ptiles.tteam,main.fit .ptiles.tteam{flex:0 0 auto;grid-template-columns:repeat(2,minmax(0,280px));grid-auto-rows:150px;align-content:start}
+main .ptiles.tteam,main.fit .ptiles.tteam{flex:0 0 auto;grid-template-columns:repeat(2,minmax(0,300px));grid-auto-rows:150px;align-content:start}
+.tsym-dreieck{color:#d32f2f}
+.btn.primary .tsym-dreieck,.pchip.sel .tsym-dreieck,.tchip.sel .tsym-dreieck{color:#ff5a4f}
 .tstrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:8px}
 .tchip{border:2px dashed var(--line);background:var(--surface);border-radius:14px;padding:8px 12px;text-align:left;display:grid;gap:2px}
 .tchip .n{font-weight:700;font-size:18px}.tchip .a{font-size:13px;color:var(--muted)}
@@ -265,8 +267,22 @@ main .ptiles.tteam,main.fit .ptiles.tteam{flex:0 0 auto;grid-template-columns:re
   main.fit{height:calc(100dvh - 64px);overflow:hidden;padding-bottom:12px}
   main.fit .ein{height:100%}
   main.fit .ptiles{flex:1;grid-auto-rows:1fr;min-height:0}
-  main.fit .ptiles .tile-main{min-height:0}
+  main.fit .ptiles .tile-main{min-height:0;overflow:hidden}
 }
+@media (orientation:landscape) and (min-width:960px) and (min-height:600px) and (max-height:900px){ /* z. B. 10"-Tablets mit 1280×800 */
+  main.fit{overflow-y:auto}
+  main.fit .ein{gap:8px}
+  main.fit .tstrip{margin-bottom:0;gap:6px}
+  main.fit .tchip{padding:5px 12px;display:flex;align-items:baseline;gap:10px}
+  main.fit .tchip .n{font-size:16px}
+  main.fit .pchip{min-height:50px;padding:5px 10px}
+  main.fit .pchip .n{font-size:18px}
+  main.fit .ptiles .tile-main{padding:6px 10px 4px}
+  main.fit .ptiles .t-name{font-size:15px;line-height:1.15}
+  main.fit .ptiles .t-price{font-size:13px}
+  main.fit .ptiles .t-count{font-size:26px}
+}
+@media (pointer:coarse){.tile-minus{min-width:44px;min-height:44px}}
 @media (max-width:960px){.ptiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:820px){.grid2{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){.tile-main{transition:none}.tile.flash .tile-main,.drawer{animation:none}}
@@ -368,6 +384,7 @@ function ledger(){
 }
 const TEAMS=[['dreieck','Team Dreieck','▲'],['viereck','Team Viereck','■']];
 const teamName=t=>TEAMS.find(x=>x[0]===t)?.[1]||t,teamSym=t=>TEAMS.find(x=>x[0]===t)?.[2]||'';
+const teamIco=t=>teamSym(t)?`<span class="tsym tsym-${t}" aria-hidden="true">${teamSym(t)}</span>`:'';
 function teamOf(ev,pid){const t=ev.teams?.[pid];return t!==undefined?t:(cfg.members?.[pid]?.team||'')}
 function teamMembers(ev,t){return Object.entries(ev.people||{}).filter(([pid,p])=>p.present&&teamOf(ev,pid)===t).map(([pid])=>pid)}
 function chgList(){return Object.entries(chg).map(([id,c])=>({id,...c})).filter(c=>c&&c.date).sort((a,b)=>a.date.localeCompare(b.date)||String(a.title).localeCompare(String(b.title)))}
@@ -469,20 +486,18 @@ function renderEingabe(){
   if(ev.status==='cancelled')return out+`<div class="card empty"><h2>Abend ausgefallen</h2><p class="muted">Für diesen Abend werden keine Strafen berechnet. Über das Menü kannst du ihn wieder öffnen.</p></div></div>`;
   if(locked)out+=`<div class="banner">Dieser Abend ist abgeschlossen. Zum Ändern im Menü „Abend wieder öffnen“ wählen.</div>`;
   if(!present.length)out+=`<div class="banner warn">Noch niemand anwesend. Tippe auf „Anwesenheit“.</div>`;
-  const TB=TEAMS.map(([k,l,sy])=>{const ms=teamMembers(ev,k);return ms.length?`<button class="tchip ${selTeam===k?'sel':''}" data-act="sel" data-pid="team:${k}" aria-pressed="${selTeam===k}"><span class="n">${sy} ${esc(l)}</span><span class="a">${ms.length} Spieler · ${ev.teamWins?.[k]||0} Siege</span></button>`:''}).join('');
-  out+=`<div class="step ${sel||selTeam?'dim':''}"><i>1</i>Spieler oder Team wählen</div>${TB?`<div class="tstrip">${TB}</div>`:''}<div class="pstrip">`+present.map(r=>`<button class="pchip ${r.pid===ui.sel?'sel':''}" data-act="sel" data-pid="${esc(r.pid)}" aria-pressed="${r.pid===ui.sel}"><span class="n">${esc(r.name)}</span><span class="a">${teamSym(teamOf(ev,r.pid))?teamSym(teamOf(ev,r.pid))+' ':''}${eur(r.total)}${r.guest?' · Gast':''}</span></button>`).join('')+`</div>`;
+  const TB=TEAMS.map(([k,l,sy])=>{const ms=teamMembers(ev,k);return ms.length?`<button class="tchip ${selTeam===k?'sel':''}" data-act="sel" data-pid="team:${k}" aria-pressed="${selTeam===k}"><span class="n">${teamIco(k)} ${esc(l)}</span><span class="a">${ms.length} Spieler · ${(n=>n+' Sieg'+(n===1?'':'e'))(ev.teamWins?.[k]||0)}</span></button>`:''}).join('');
+  out+=`<div class="step ${sel||selTeam?'dim':''}"><i>1</i>Spieler oder Team wählen</div>${TB?`<div class="tstrip">${TB}</div>`:''}<div class="pstrip">`+present.map(r=>`<button class="pchip ${r.pid===ui.sel?'sel':''}" data-act="sel" data-pid="${esc(r.pid)}" aria-pressed="${r.pid===ui.sel}"><span class="n">${esc(r.name)}</span><span class="a">${teamSym(teamOf(ev,r.pid))?teamIco(teamOf(ev,r.pid))+' ':''}${eur(r.total)}${r.guest?' · Gast':''}</span></button>`).join('')+`</div>`;
   if(absent.length)out+=`<div class="absstrip"><span class="muted">Abwesend (zahlen die Ø-Strafe):</span>${absent.map(r=>`<button class="achip ${r.pid===ui.sel?'sel':''}" data-act="sel" data-pid="${esc(r.pid)}">${esc(r.name)} · ${eur(r.total)}</button>`).join('')}</div>`;
-  out+=`<div class="selline">${selTeam?`<span class="step"><i>2</i>Teamspiel für</span><span class="who">${teamSym(selTeam)} ${esc(teamName(selTeam))}</span><span class="muted small">${tm.map(pid=>esc(ev.people[pid]?.name||pid)).join(', ')||'niemand anwesend'}</span>`:sel?`<span class="step"><i>2</i>Vergehen für</span><span class="who">${esc(sel.name)}</span><span class="muted num">${eur(sel.total)}</span>`:`<span class="step dim"><i>2</i>Vergehen antippen</span><span class="muted">Erst oben einen Spieler auswählen.</span>`}
-    <span class="last">${ui.last?esc(ui.last):''}</span><span class="spacer"></span>
+  out+=`<div class="selline">${selTeam?`<span class="step"><i>2</i>Teamspiel für</span><span class="who">${teamIco(selTeam)} ${esc(teamName(selTeam))}</span><span class="muted small">${tm.map(pid=>esc(ev.people[pid]?.name||pid)).join(', ')||'niemand anwesend'}</span>`:sel?`<span class="step"><i>2</i>Vergehen für</span><span class="who">${esc(sel.name)}</span><span class="muted num">${eur(sel.total)}</span>`:`<span class="step dim"><i>2</i>Vergehen antippen</span><span class="muted">Erst oben einen Spieler auswählen.</span>`}
+    <span class="last">${ui.last?esc(ui.last).replaceAll('▲',teamIco('dreieck')):''}</span><span class="spacer"></span>
     <button class="btn small" data-act="undo" ${ui.undo.length&&!locked?'':'disabled'}>Rückgängig</button></div>`;
   const isAbs=sel&&!sel.present;
-  if(selTeam){ // Teamspiel: Sieg fürs ganze Team bzw. letzter Platz fürs ganze Team
-    const dis=locked||!tm.length;const p1=cfg.penalties.p1;
-    return out+`<div class="ptiles tteam"><div class="tile win ${ui.flash==='__win'?'flash':''}"><button class="tile-main" data-act="twin" data-team="${selTeam}" ${dis?'disabled':''}><span class="t-name">Sieg fürs Team</span><span class="t-price">jeder im Team +1 Sieg</span><span class="t-count num">${ev.teamWins?.[selTeam]||0}</span></button>
-      <button class="tile-minus" data-act="tunwin" data-team="${selTeam}" aria-label="Teamsieg zurücknehmen" ${dis||!(ev.teamWins?.[selTeam])?'disabled':''}>−</button></div>
-      ${p1?`<div class="tile ${ui.flash==='p1'?'flash':''}"><button class="tile-main" data-act="tlast" data-team="${selTeam}" ${dis?'disabled':''}><span class="t-name">${esc(p1.name)} fürs Team</span><span class="t-price num">jeder ${eur(x.price('p1'))}</span><span class="t-count num">${ev.teamLast?.[selTeam]||0}</span></button>
-      <button class="tile-minus" data-act="tunlast" data-team="${selTeam}" aria-label="Team-letzter-Platz zurücknehmen" ${dis||!(ev.teamLast?.[selTeam])?'disabled':''}>−</button></div>`:''}</div>
-      <p class="muted small">Ein Teamspiel = „Sieg fürs Team“ beim Gewinner und „${esc(p1?.name||'letzter Platz')} fürs Team“ beim Verlierer. Einzelne Vergehen weiter über den Spieler eintragen.</p></div>`;
+  if(selTeam){ // Teamspiel: ein Tipp = Sieg fürs gewählte Team, das andere Team bekommt automatisch letzter Platz
+    const o=TEAMS.map(x=>x[0]).find(k=>k!==selTeam),lo=teamMembers(ev,o);const dis=locked||!tm.length;const pn=esc(cfg.penalties.p1?.name||'letzter Platz');
+    return out+`<div class="ptiles tteam"><div class="tile win ${ui.flash==='__win'?'flash':''}" style="grid-column:span 2"><button class="tile-main" data-act="twin" data-team="${selTeam}" ${dis?'disabled':''}><span class="t-name">${teamIco(selTeam)} ${esc(teamName(selTeam))} gewinnt</span><span class="t-price">jeder im Team +1 Sieg · ${teamIco(o)} ${esc(teamName(o))}: ${pn} für ${lo.length} Spieler (je ${eur(x.price('p1'))})</span><span class="t-count num">${ev.teamWins?.[selTeam]||0}</span></button>
+      <button class="tile-minus" data-act="tunwin" data-team="${selTeam}" aria-label="Teamspiel zurücknehmen" ${dis||!(ev.teamWins?.[selTeam])?'disabled':''}>−</button></div></div>
+      <p class="muted small">Ein Tipp erfasst das ganze Teamspiel: Sieg fürs Gewinnerteam und ${pn} fürs andere Team. Mit „−“ oder „Rückgängig“ wird beides zurückgenommen. Einzelne Vergehen weiter über den Spieler eintragen.</p></div>`;
   }
   out+=`<div class="ptiles ${sel?'':'nosel'}">`;
   for(const p of tilePens){
@@ -912,17 +927,17 @@ function teamStatsHtml(year){
   const rows=evList().filter(e=>e.date.startsWith(year)&&e.status!=='cancelled'&&(e.teamWins||e.teamLast)).map(e=>{
     const w=t=>Math.max(e.teamWins?.[t]||0,e.teamLast?.[t===A?B:A]||0); // ein Teamspiel = Sieg des einen bzw. letzter Platz des anderen
     return {e,a:w(A),b:w(B)}}).filter(r=>r.a+r.b>0);
-  if(!rows.length)return `<div class="card"><h2>Teamspiele</h2><p class="muted" style="margin:6px 0 0">Noch keine Teamspiele in ${year}. In der Eingabe oben ein Team wählen und „Sieg fürs Team“ tippen.</p></div>`;
+  if(!rows.length)return `<div class="card"><h2>Teamspiele</h2><p class="muted" style="margin:6px 0 0">Noch keine Teamspiele in ${year}. In der Eingabe oben das Gewinnerteam wählen und „… gewinnt“ tippen.</p></div>`;
   const sa=rows.reduce((s,r)=>s+r.a,0),sb=rows.reduce((s,r)=>s+r.b,0),na=rows.filter(r=>r.a>r.b).length,nb=rows.filter(r=>r.b>r.a).length,nd=rows.length-na-nb;
-  const lead=sa===sb?'Gleichstand':`${teamSym(sa>sb?A:B)} ${teamName(sa>sb?A:B)} führt`;const pa=sa+sb?Math.round(sa/(sa+sb)*100):50;
+  const lead=sa===sb?'Gleichstand':`${teamIco(sa>sb?A:B)} ${teamName(sa>sb?A:B)} führt`;const pa=sa+sb?Math.round(sa/(sa+sb)*100):50;
   return `<div class="card"><div class="row" style="margin-bottom:8px"><h2>Teamspiele</h2><span class="spacer"></span><b>${lead}</b></div>
-    <div class="kpis"><div class="kpi"><div class="l">${teamSym(A)} ${teamName(A)}</div><div class="v num">${sa}</div><div class="muted small">Spiele gewonnen · ${na} Abende vorn</div></div>
-      <div class="kpi"><div class="l">${teamSym(B)} ${teamName(B)}</div><div class="v num">${sb}</div><div class="muted small">Spiele gewonnen · ${nb} Abende vorn</div></div>
+    <div class="kpis"><div class="kpi"><div class="l">${teamIco(A)} ${teamName(A)}</div><div class="v num">${sa}</div><div class="muted small">Spiele gewonnen · ${na} Abende vorn</div></div>
+      <div class="kpi"><div class="l">${teamIco(B)} ${teamName(B)}</div><div class="v num">${sb}</div><div class="muted small">Spiele gewonnen · ${nb} Abende vorn</div></div>
       <div class="kpi"><div class="l">Teamspiele gesamt</div><div class="v num">${sa+sb}</div><div class="muted small">an ${rows.length} Abenden${nd?` · ${nd}× unentschieden`:''}</div></div></div>
     <div style="display:flex;height:14px;border-radius:7px;overflow:hidden;margin:6px 0 10px;border:1px solid var(--line)" role="img" aria-label="${teamName(A)} ${sa} zu ${teamName(B)} ${sb}"><div style="width:${pa}%;background:var(--accent)"></div><div style="flex:1;background:var(--bar2)"></div></div>
-    <div class="tbl-wrap"><table><thead><tr><th>Abend</th><th class="r">${teamSym(A)} ${teamName(A).replace('Team ','')}</th><th class="r">${teamSym(B)} ${teamName(B).replace('Team ','')}</th><th>Abend gewonnen</th></tr></thead><tbody>
-    ${rows.slice().reverse().map(r=>`<tr><td class="num">${dshort(r.e.date)}</td><td class="r num">${r.a>r.b?'<b>'+r.a+'</b>':r.a}</td><td class="r num">${r.b>r.a?'<b>'+r.b+'</b>':r.b}</td><td>${r.a===r.b?'unentschieden':teamSym(r.a>r.b?A:B)+' '+teamName(r.a>r.b?A:B)}</td></tr>`).join('')}
-    </tbody></table></div><p class="muted small">Gezählt wird pro Teamspiel der Sieg fürs Team (bzw. der letzte Platz fürs andere Team, falls nur der eingetragen wurde).</p></div>`;
+    <div class="tbl-wrap"><table><thead><tr><th>Abend</th><th class="r">${teamIco(A)} ${teamName(A).replace('Team ','')}</th><th class="r">${teamIco(B)} ${teamName(B).replace('Team ','')}</th><th>Abend gewonnen</th></tr></thead><tbody>
+    ${rows.slice().reverse().map(r=>`<tr><td class="num">${dshort(r.e.date)}</td><td class="r num">${r.a>r.b?'<b>'+r.a+'</b>':r.a}</td><td class="r num">${r.b>r.a?'<b>'+r.b+'</b>':r.b}</td><td>${r.a===r.b?'unentschieden':teamIco(r.a>r.b?A:B)+' '+teamName(r.a>r.b?A:B)}</td></tr>`).join('')}
+    </tbody></table></div><p class="muted small">Gezählt wird jedes Teamspiel, das in der Eingabe über „… gewinnt“ erfasst wurde.</p></div>`;
 }
 function renderStats(){
   const years=[...new Set(evList().map(e=>e.date.slice(0,4)))];const year=ui.year&&years.includes(ui.year)?ui.year:years[years.length-1]||String(new Date().getFullYear());
@@ -1095,14 +1110,15 @@ function setCount(pid,pen,n){
   const nm=ev.people?.[pid]?.name||pid;ui.last=`${nm}: ${cfg.penalties[pen]?.name||pen} ${prev} → ${n}`;flashTile(pen);
   patchEv(ev.id,p);
 }
-function teamAct(t,kind,d){ // kind 'win' | 'last'
-  const ev=getEv(ui.eid);if(!ev||ev.status!=='open')return;const ms=teamMembers(ev,t);if(!ms.length)return;
-  const key=kind==='win'?'teamWins':'teamLast';const cur=ev[key]?.[t]||0;if(d<0&&!cur)return;
-  const prev={};const p={[key]:{[t]:cur+d}};
-  if(kind==='win'){p.wins={};for(const pid of ms){const v=ev.wins?.[pid]||0;prev[pid]=v;p.wins[pid]=Math.max(0,v+d)}}
-  else{p.counts={};for(const pid of ms){const v=ev.counts?.[pid]?.p1||0;prev[pid]=v;p.counts[pid]={p1:Math.max(0,v+d)}}}
-  ui.undo.push({eid:ev.id,team:t,kind,d,prev,cur});if(ui.undo.length>50)ui.undo.shift();
-  ui.last=`${teamSym(t)} ${teamName(t)}: ${kind==='win'?'Sieg':(cfg.penalties.p1?.name||'letzter Platz')} ${d>0?'+1':'−1'} für ${ms.length} Spieler`;flashTile(kind==='win'?'__win':'p1');
+function teamGame(t,d){ // ein Teamspiel: Gewinnerteam +1 Sieg je Spieler, anderes Team automatisch letzter Platz je Spieler
+  const ev=getEv(ui.eid);if(!ev||ev.status!=='open')return;const o=TEAMS.map(x=>x[0]).find(k=>k!==t);
+  const W=teamMembers(ev,t),L=teamMembers(ev,o);if(!W.length)return;
+  const cw=ev.teamWins?.[t]||0,cl=ev.teamLast?.[o]||0;if(d<0&&!cw)return;
+  const prevW={},prevL={},p={teamWins:{[t]:Math.max(0,cw+d)},teamLast:{[o]:Math.max(0,cl+d)},wins:{},counts:{}};
+  for(const pid of W){const v=ev.wins?.[pid]||0;prevW[pid]=v;p.wins[pid]=Math.max(0,v+d)}
+  for(const pid of L){const v=ev.counts?.[pid]?.p1||0;prevL[pid]=v;p.counts[pid]={p1:Math.max(0,v+d)}}
+  ui.undo.push({eid:ev.id,team:t,other:o,prevW,prevL,cw,cl});if(ui.undo.length>50)ui.undo.shift();
+  ui.last=d>0?`${teamSym(t)} ${teamName(t)} gewinnt · ${teamSym(o)} ${teamName(o)}: ${cfg.penalties.p1?.name||'letzter Platz'} für ${L.length} Spieler`:`Teamspiel ${teamSym(t)} ${teamName(t)} zurückgenommen`;flashTile('__win');
   patchEv(ev.id,p);
 }
 function setWins(pid,n){const ev=getEv(ui.eid);const prev=ev.wins?.[pid]||0;n=Math.max(0,n);if(n===prev)return;ui.undo.push({eid:ev.id,pid,pen:'__win',prev});ui.last=`${ev.people?.[pid]?.name||pid}: Siege ${prev} → ${n}`;flashTile('__win');patchEv(ev.id,{wins:{[pid]:n}})}
@@ -1131,13 +1147,11 @@ document.addEventListener('click',async e=>{
     case 'dec':{const c=getEv(ui.eid).counts?.[ui.sel]?.[b.dataset.pen]||0;setCount(ui.sel,b.dataset.pen,c-1);break}
     case 'win':setWins(ui.sel,(ev.wins?.[ui.sel]||0)+1);break;
     case 'unwin':setWins(ui.sel,(ev.wins?.[ui.sel]||0)-1);break;
-    case 'twin':teamAct(b.dataset.team,'win',1);break;
-    case 'tunwin':teamAct(b.dataset.team,'win',-1);break;
-    case 'tlast':teamAct(b.dataset.team,'last',1);break;
-    case 'tunlast':teamAct(b.dataset.team,'last',-1);break;
+    case 'twin':teamGame(b.dataset.team,1);break;
+    case 'tunwin':teamGame(b.dataset.team,-1);break;
     case 'teams':openTeams();break;
     case 'undo':{const u=ui.undo.pop();if(!u)break;ui.last='Rückgängig gemacht';
-      if(u.team){const key=u.kind==='win'?'teamWins':'teamLast';const p={[key]:{[u.team]:u.cur}};if(u.kind==='win')p.wins={...u.prev};else{p.counts={};for(const [pid,v] of Object.entries(u.prev))p.counts[pid]={p1:v}}patchEv(u.eid,p);ui.sel='team:'+u.team;break}if(u.pen==='__win')patchEv(u.eid,{wins:{[u.pid]:u.prev}});else patchEv(u.eid,{counts:{[u.pid]:{[u.pen]:u.prev}}});ui.sel=u.pid;break}
+      if(u.team){const p={teamWins:{[u.team]:u.cw},teamLast:{[u.other]:u.cl},wins:{...u.prevW},counts:{}};for(const [pid,v] of Object.entries(u.prevL))p.counts[pid]={p1:v};patchEv(u.eid,p);ui.sel='team:'+u.team;break}if(u.pen==='__win')patchEv(u.eid,{wins:{[u.pid]:u.prev}});else patchEv(u.eid,{counts:{[u.pid]:{[u.pen]:u.prev}}});ui.sel=u.pid;break}
     case 'close':openMult(true);break;
     case 'mult':openMult(false);break;
     case 'export':openExport();break;
@@ -1215,7 +1229,7 @@ function openTeams(){
   const ev=getEv(ui.eid);if(!ev)return;const rows=Object.entries(ev.people||{}).sort((a,b)=>(a[1].order??99)-(b[1].order??99));
   dialog(`<h2>Teams für diesen Abend</h2><p class="muted small" style="margin:0">Vorgabe kommt aus den Einstellungen (Mitglieder). Änderungen hier gelten nur für den ${dshort(ev.date)}.</p>
     <div style="display:grid;gap:6px;max-height:55vh;overflow:auto">${rows.map(([pid,p])=>{const t=teamOf(ev,pid);return `<div class="row" style="flex-wrap:nowrap"><b style="flex:1">${esc(p.name)}${p.guest?' <span class="muted small">Gast</span>':''}${p.present?'':' <span class="muted small">abwesend</span>'}</b>
-      <div style="display:flex;gap:4px">${[...TEAMS.map(([k,,sy])=>[k,sy+' '+teamName(k).replace('Team ','')]),['','–']].map(([k,l])=>`<button class="btn small ${t===k?'primary':''}" data-tp="${esc(pid)}" data-tv="${k}">${l}</button>`).join('')}</div></div>`}).join('')}</div>
+      <div style="display:flex;gap:4px">${[...TEAMS.map(([k,,sy])=>[k,teamIco(k)+' '+teamName(k).replace('Team ','')]),['','–']].map(([k,l])=>`<button class="btn small ${t===k?'primary':''}" data-tp="${esc(pid)}" data-tv="${k}">${l}</button>`).join('')}</div></div>`}).join('')}</div>
     <div class="row"><span class="spacer"></span><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="tS">Speichern</button></div>`,(box,q)=>{
     const T={};rows.forEach(([pid])=>T[pid]=teamOf(ev,pid));
     box.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{T[b.dataset.tp]=b.dataset.tv;box.querySelectorAll(`[data-tp="${CSS.escape(b.dataset.tp)}"]`).forEach(x=>x.classList.toggle('primary',x===b))});
