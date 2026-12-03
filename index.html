@@ -77,6 +77,12 @@ header.top{position:sticky;top:0;z-index:20;background:var(--surface);border-bot
 .sync{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap}
 input[type=checkbox]{width:24px;height:24px;accent-color:var(--accent);flex:none;cursor:pointer;margin:0}
 label.row{min-height:44px;cursor:pointer}
+@media (pointer:coarse){input.inp,select.inp,textarea.inp,.inp{font-size:16px}}
+@media (max-width:600px){.memtbl thead{display:none}.memtbl,.memtbl tbody{display:block}
+ .memtbl tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:4px 8px;padding:10px 0;border-bottom:1px solid var(--line)}
+ .memtbl td{padding:0!important;border:0!important;min-width:0}.memtbl td:first-child{grid-column:1/4}.memtbl td .inp{width:100%;min-width:0}
+ .memtbl td:nth-child(n+2)::before{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
+ .memtbl td:nth-child(2)::before{content:'Mitglied seit'}.memtbl td:nth-child(3)::before{content:'Team'}.memtbl td:nth-child(4)::before{content:'Aktiv'}}
 .card{overflow-x:auto}
 .tile,.tile-main{min-width:0}.tile-main{overflow-wrap:anywhere;hyphens:auto}
 @media (max-width:600px){
@@ -89,7 +95,10 @@ label.row{min-height:44px;cursor:pointer}
  table.otbl td:nth-child(2){grid-column:1;grid-row:2}
  table.otbl td:nth-child(3){grid-column:2;grid-row:2}
  table.otbl:not(.ktbl) td:nth-child(4){display:none}
- table.otbl:not(.ktbl) td:nth-child(5),table.ktbl td:nth-child(4){grid-column:1/4;grid-row:3;font-size:18px}
+ table.otbl:not(.ktbl) td.gcol,table.ktbl td:nth-child(4){grid-column:1/4;grid-row:3;font-size:18px}
+ table.otbl td.fcol{grid-column:2/4;grid-row:3;align-self:center}
+ table.otbl tr:has(td.fcol) td.gcol{grid-column:1}
+ table.otbl td.fcol::before{content:'Ford. ';color:var(--muted);font-size:12px}
  table.otbl:not(.ktbl) td:nth-child(2)::before{content:'Strafen ';color:var(--muted);font-size:12px}
  table.otbl:not(.ktbl) td:nth-child(3)::before{content:'Beitr. ';color:var(--muted);font-size:12px}
  table.ktbl td:nth-child(2)::before{content:'Strafen ';color:var(--muted);font-size:12px}
@@ -781,8 +790,8 @@ function renderOffen(){
     <td class="r num ${o.strafen>0.004?'pos':o.strafen<-0.004?'neg':''}">${o.strafen<-0.004?'Guthaben '+eur(-o.strafen):eur(o.strafen)}</td>
     <td class="r num ${o.beitr>0.004?'pos':''}">${o.beitr>0.004?eur(o.beitr):'–'}</td>
     <td class="small muted miss" title="${o.missing.map(e=>dshort(e.date)).join(', ')}">${o.missing.length?(o.missing.length===1?dshort(o.missing[0].date):o.missing.length+' Abende'):''}</td>
-    ${hasF?`<td class="r num ${o.ford>0.004?'pos':''}" title="${esc(o.fmissing.map(c=>c.title).join(', '))}">${o.ford>0.004?eur(o.ford):'–'}</td>`:''}
-    <td class="r num"><b>${eur(o.total)}</b></td>
+    ${hasF?`<td class="r num fcol ${o.ford>0.004?'pos':''}" title="${esc(o.fmissing.map(c=>c.title).join(', '))}">${o.ford>0.004?eur(o.ford):'–'}</td>`:''}
+    <td class="r num gcol"><b>${eur(o.total)}</b></td>
     <td class="r"><div class="row" style="flex-wrap:nowrap;justify-content:flex-end">${o.total>0.004?`<button class="btn small primary" data-act="pay" data-pid="${esc(o.pid)}">Kassieren</button>`:''}</div></td></tr>`).join('')||'<tr><td colspan="7" class="muted">Niemand hat offene Beträge.</td></tr>'}
   <tr><td><b>Summe</b></td><td class="r num"><b>${eur(sS)}</b></td><td class="r num"><b>${eur(sB)}</b></td><td></td>${hasF?`<td class="r num"><b>${eur(sF)}</b></td>`:''}<td class="r num"><b>${eur(sS+sB+sF)}</b></td><td></td></tr>
   </tbody></table></div>${guestHint(hidG,o=>o.total)}
@@ -1056,9 +1065,9 @@ function renderSettings(){
   }
   if(st==='mitglieder'){
     const M=members(true);
-    h+=`<div class="card"><h2 style="margin-bottom:10px">Mitglieder</h2><table><thead><tr><th>Name</th><th>Mitglied seit</th><th>Team</th><th class="c">Aktiv</th></tr></thead><tbody>
-    ${M.map(m=>`<tr><td><input class="inp" data-mem="${m.id}" data-f="name" value="${esc(m.name)}" aria-label="Name"></td><td><input class="inp" type="date" data-mem="${m.id}" data-f="since" value="${esc(m.since||'')}" aria-label="Mitglied seit"></td><td><select class="inp" data-mem="${m.id}" data-f="team" aria-label="Team"><option value="">–</option>${TEAMS.map(([k,l,sy])=>`<option value="${k}" ${m.team===k?'selected':''}>${sy} ${l}</option>`).join('')}</select></td><td class="c"><input type="checkbox" data-mem="${m.id}" data-f="active" ${m.active!==false?'checked':''} aria-label="aktiv"></td></tr>`).join('')}
-    </tbody></table><div class="row" style="margin-top:10px"><input class="inp" id="newMem" placeholder="Neues Mitglied"><button class="btn" data-act="addmem">Hinzufügen</button></div>
+    h+=`<div class="card"><h2 style="margin-bottom:10px">Mitglieder</h2><div class="tbl-wrap"><table class="memtbl"><thead><tr><th>Name</th><th>Mitglied seit</th><th>Team</th><th class="c">Aktiv</th></tr></thead><tbody>
+    ${M.map(m=>`<tr><td><input class="inp" data-mem="${m.id}" data-f="name" value="${esc(m.name)}" aria-label="Name"></td><td><input class="inp" type="date" data-mem="${m.id}" data-f="since" value="${esc(m.since||'')}" aria-label="Mitglied seit"></td><td><select class="inp" data-mem="${m.id}" data-f="team" aria-label="Team"><option value="">–</option>${TEAMS.map(([k,l,sy])=>`<option value="${k}" ${m.team===k?'selected':''}>${sy} ${l.replace('Team ','')}</option>`).join('')}</select></td><td class="c"><input type="checkbox" data-mem="${m.id}" data-f="active" ${m.active!==false?'checked':''} aria-label="aktiv"></td></tr>`).join('')}
+    </tbody></table></div><div class="row" style="margin-top:10px"><input class="inp" id="newMem" placeholder="Neues Mitglied"><button class="btn" data-act="addmem">Hinzufügen</button></div>
     <p class="muted small">Inaktive Mitglieder erscheinen nicht mehr bei Anwesenheit und Beiträgen. Ihre Historie bleibt erhalten. „Mitglied seit“: Beiträge werden erst ab diesem Datum verlangt (leer = immer). „Team“: Vorgabe für neue Abende – je Abend über „Teams“ in der Eingabe änderbar.</p></div>`;
   }
   if(st==='allgemein'){
