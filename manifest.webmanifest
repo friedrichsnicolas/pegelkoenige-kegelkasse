@@ -4,7 +4,7 @@
   "start_url": "./#eingabe",
   "scope": "./",
   "display": "standalone",
-  "orientation": "landscape",
+  "orientation": "any",
   "background_color": "#edece8",
   "theme_color": "#8a5300",
   "lang": "de",
