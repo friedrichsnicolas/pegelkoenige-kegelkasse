@@ -368,18 +368,18 @@ function evalEv(ev){
   const price=pen=>{const b=ev.prices?.[pen]??rateFor(pen,ev.date);return b*(ev.multPen===pen?(ev.factor||4):1)};
   const people=Object.entries(ev.people||{}).filter(([,p])=>p&&!p.removed).map(([pid,p])=>({pid,...p}))
     .sort((a,b)=>((a.guest?1:0)-(b.guest?1:0))||((a.order??99)-(b.order??99))||String(a.name).localeCompare(b.name));
-  const rows=people.map(p=>{const c=ev.counts?.[p.pid]||{};let raw=0,noavg=0;
-    for(const k in c){const v=(c[k]||0)*price(k);raw+=v;if(P[k]?.noAvg||P[k]?.absentOnly)noavg+=v}
-    return {...p,c,raw,noavg,wins:ev.wins?.[p.pid]||0}});
+  const rows=people.map(p=>{const c=ev.counts?.[p.pid]||{};let raw=0,noavg=0,late=0;
+    for(const k in c){const v=(c[k]||0)*price(k);raw+=v;if(P[k]?.noAvg||P[k]?.absentOnly)noavg+=v;if(P[k]?.absentOnly)late+=v}
+    return {...p,c,raw,noavg,late,wins:ev.wins?.[p.pid]||0}});
   const pres=rows.filter(r=>r.present);
   const avg=pres.length?r1(pres.reduce((s,r)=>s+r.raw-r.noavg,0)/pres.length):0;
   for(const r of rows){if(!r.present)r.raw=avg+r.noavg;r.override=ev.overrides?.[r.pid];
-    r.total=ev.status==='cancelled'?0:r2(r.override??r.raw)}
+    r.total=ev.status==='cancelled'?r2(r.override??r.late):r2(r.override??r.raw)}
   return {rows,avg,price,sum:r2(rows.reduce((s,r)=>s+r.total,0))};
 }
 function ledger(){
   const L={};const ent=(pid,name)=>L[pid]??={pid,name:name||pid,charged:0,paid:0,don:0,guest:pid.startsWith('g-')};
-  for(const e of evList()){if(e.status==='cancelled')continue;for(const r of evalEv(e).rows){const o=ent(r.pid,r.name);o.charged+=r.total;o.name=r.name}}
+  for(const e of evList()){for(const r of evalEv(e).rows){if(e.status==='cancelled'&&!r.total)continue;const o=ent(r.pid,r.name);o.charged+=r.total;o.name=r.name}}
   for(const p of Object.values(pays)){const o=ent(p.pid,p.name);o.paid+=p.amount||0;o.don+=p.donation||0}
   for(const m of members(true)){ent(m.id,m.name).name=m.name;L[m.id].inactive=m.active===false}
   for(const o of Object.values(L))o.open=r2(o.charged-o.paid);
@@ -482,11 +482,11 @@ function renderEingabe(){
     <select class="inp" id="evSel" aria-label="Abend wählen">${evOptions(ev.id)}</select>${statusPill(ev)}
     ${ev.multPen?`<span class="pill" style="background:var(--hi-soft);border-color:transparent">×${ev.factor||4}: ${esc(cfg.penalties[ev.multPen]?.name||ev.multPen)}</span>`:''}
     <span class="spacer"></span>
-    <span class="muted num small">Ø Abwesende <b>${eur(x.avg)}</b> · Summe <b>${eur(x.sum)}</b></span>
+    <span class="muted num small">${ev.status==='cancelled'?'':`Ø Abwesende <b>${eur(x.avg)}</b> · `}Summe <b>${eur(x.sum)}</b></span>
     <button class="btn" data-act="att">Anwesenheit (${present.length})</button>
     <button class="btn" data-act="teams" ${locked?'disabled':''}>Teams</button>
     <a class="btn" href="#uebersicht" style="text-decoration:none;display:inline-flex;align-items:center">Übersicht</a></div>`;
-  if(ev.status==='cancelled')return out+`<div class="card empty"><h2>Abend ausgefallen</h2><p class="muted">Für diesen Abend werden keine Strafen berechnet. Über das Menü kannst du ihn wieder öffnen.</p></div></div>`;
+  if(ev.status==='cancelled')return out+cancelEingabe(ev,x)+'</div>';
   if(locked)out+=`<div class="banner">Dieser Abend ist abgeschlossen. Zum Ändern im Menü „Abend wieder öffnen“ wählen.</div>`;
   if(!present.length)out+=`<div class="banner warn">Noch niemand anwesend. Tippe auf „Anwesenheit“.</div>`;
   const TB=TEAMS.map(([k,l,sy])=>{const ms=teamMembers(ev,k);return ms.length?`<button class="tchip ${selTeam===k?'sel':''}" data-act="sel" data-pid="team:${k}" aria-pressed="${selTeam===k}"><span class="n">${teamIco(k)} ${esc(l)}</span><span class="a">${ms.length} Spieler · ${(n=>n+' Sieg'+(n===1?'':'e'))(ev.teamWins?.[k]||0)}</span></button>`:''}).join('');
@@ -516,6 +516,24 @@ function renderEingabe(){
   return out;
 }
 
+/* ===== Ausgefallener Abend: nur verspätete Absagen ===== */
+function latePens(ev){return pensFor(ev).filter(p=>p.absentOnly)}
+function cancelEingabe(ev,x){
+  const LP=latePens(ev);const rows=x.rows.filter(r=>!r.guest);
+  if(ui.sel&&!rows.some(r=>r.pid===ui.sel))ui.sel=null;const sel=rows.find(r=>r.pid===ui.sel);
+  let o=`<div class="banner">Abend ausgefallen: Strafen und Durchschnitt entfallen. Hier nur verspätete Absagen eintragen. Mit „Wieder öffnen“ in der Abend-Übersicht wird er wieder ein normaler Abend.</div>`;
+  if(!LP.length)return o+`<div class="card empty"><p class="muted">Es gibt keine Strafe „nur bei Abwesenden“ (z. B. „Zu spät abgesagt“). Lege sie in den Einstellungen an.</p></div>`;
+  o+=`<div class="step ${sel?'dim':''}"><i>1</i>Wer hat zu spät abgesagt?</div><div class="pstrip">`+rows.map(r=>`<button class="pchip ${r.pid===ui.sel?'sel':''}" data-act="sel" data-pid="${esc(r.pid)}" aria-pressed="${r.pid===ui.sel}"><span class="n">${esc(r.name)}</span><span class="a num">${r.total?eur(r.total):'–'}</span></button>`).join('')+`</div>`;
+  o+=`<div class="selline">${sel?`<span class="step"><i>2</i>Absage für</span><span class="who">${esc(sel.name)}</span><span class="muted num">${eur(sel.total)}</span>`:'<span class="step"><i>2</i>Person wählen</span>'}<span class="last">${ui.last?esc(ui.last):''}</span><span class="spacer"></span><button class="btn small" data-act="undo" ${ui.undo.length?'':'disabled'}>Rückgängig</button></div>`;
+  o+=`<div class="ptiles tteam ${sel?'':'nosel'}">`+LP.map(p=>{const n=sel?(sel.c[p.id]||0):0;return `<div class="tile ${ui.flash===p.id?'flash':''}"><button class="tile-main" data-act="inc" data-pen="${p.id}" ${sel?'':'disabled'}><span class="t-name">${esc(p.name)}</span><span class="t-price num">${eur(x.price(p.id))}</span><span class="t-count num ${n?'':'zero'}">${sel?n:''}</span></button><button class="tile-minus" data-act="dec" data-pen="${p.id}" aria-label="${esc(p.name)} eins weniger" ${sel&&n?'':'disabled'}>−</button></div>`}).join('')+`</div>`;
+  return o;
+}
+function cancelUebersicht(ev,x){
+  const L=x.rows.filter(r=>r.total>0.004);
+  return `<div class="card"><h2>Abend ausgefallen</h2><p class="muted" style="margin:4px 0 12px">Keine Strafen und kein Durchschnitt. Es zählen nur verspätete Absagen.</p>
+    ${L.length?`<div class="tbl-wrap"><table><thead><tr><th>Name</th><th>Absage</th><th class="r">Betrag</th><th></th></tr></thead><tbody>${L.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td class="small">${penBreak(ev,r,x.price).replace(/^Abend ausgefallen: /,'')}</td><td class="r num">${eur(r.total)}</td><td><button class="btn small" data-act="pay" data-pid="${esc(r.pid)}">Kassieren</button></td></tr>`).join('')}<tr><td><b>Summe</b></td><td></td><td class="r num"><b>${eur(x.sum)}</b></td><td></td></tr></tbody></table></div>`:'<p class="muted">Noch keine verspätete Absage erfasst.</p>'}
+    <div class="row" style="margin-top:12px"><a class="btn primary" href="#eingabe" style="text-decoration:none;display:inline-flex;align-items:center">Verspätete Absagen eintragen</a></div></div>`;
+}
 const TROPHIES=[['pudelMedal','Pudelmedaille mitgenommen'],['winnerPin','Siegerpin mitgenommen']];
 function trophyFields(ev,disabled,dlg){
   const x=evalEv(ev);const mem=x.rows.filter(r=>r.present&&!r.guest);
@@ -535,7 +553,7 @@ function renderUebersicht(){
     ${ev.status==='open'?'<button class="btn" data-act="close">Abschließen</button>':`<button class="btn" data-act="reopen">Wieder öffnen</button>`}
     <a class="btn primary" href="#eingabe" style="text-decoration:none;display:inline-flex;align-items:center">Zur Eingabe</a></div>`;
   if(ev.note)h+=`<div class="banner small">${esc(ev.note)}</div>`;
-  if(ev.status==='cancelled')return h+`<div class="card empty"><h2>Abend ausgefallen</h2></div>`;
+  if(ev.status==='cancelled')return h+cancelUebersicht(ev,x);
   h+=`<div class="ov-kpis">
     <div class="kpi main"><div class="l">Summe Strafen</div><div class="v num">${eur(x.sum)}</div></div>
     <div class="kpi"><div class="l">Anwesend</div><div class="v num">${present.length} / ${x.rows.length}</div></div>
@@ -632,16 +650,17 @@ function openPay(pid){
   });
 }
 function penBreak(ev,r,price){
-  if(ev.status==='cancelled')return 'ausgefallen';
-  const P=cfg.penalties||{};const parts=Object.entries(r.c||{}).filter(([,n])=>n).map(([k,n])=>`${n}× ${esc(P[k]?.name||k)}${ev.multPen===k?' (×'+(ev.factor||4)+')':''} = ${eur(n*price(k))}`);
+  const P=cfg.penalties||{};
+  if(ev.status==='cancelled'){const lp=Object.entries(r.c||{}).filter(([k,n])=>n&&P[k]?.absentOnly).map(([k,n])=>`${n}× ${esc(P[k]?.name||k)} = ${eur(n*price(k))}`);return 'Abend ausgefallen'+(lp.length?': '+lp.join(' · '):'')+(r.override!=null?` · <i>festgesetzt auf ${eur(r.override)}</i>`:'')}
+  const parts=Object.entries(r.c||{}).filter(([,n])=>n).map(([k,n])=>`${n}× ${esc(P[k]?.name||k)}${ev.multPen===k?' (×'+(ev.factor||4)+')':''} = ${eur(n*price(k))}`);
   let s=r.present?parts.join(' · '):`abwesend: Ø ${eur(r.raw-r.noavg)}`+(parts.length?' + '+parts.join(' · '):'');
   if(r.override!=null)s+=` · <i>festgesetzt auf ${eur(r.override)}</i>`;
   return s||'keine Strafen';
 }
 function openHist(pid,back){
   const T=[];
-  for(const e of evList()){if(e.status==='cancelled')continue;const x=evalEv(e);const r=x.rows.find(r=>r.pid===pid);if(!r||!r.total)continue;
-    T.push({date:e.date,kind:'ev',tag:r.present?'Strafen':'Ø-Strafe',amt:r.total,text:`Kegelabend ${dshort(e.date)}${r.present?'':' (abwesend)'}`,det:penBreak(e,r,x.price)})}
+  for(const e of evList()){const x=evalEv(e);const r=x.rows.find(r=>r.pid===pid);if(!r||!r.total)continue;const cx=e.status==='cancelled';
+    T.push({date:e.date,kind:'ev',tag:cx?'Absage':r.present?'Strafen':'Ø-Strafe',amt:r.total,text:`Kegelabend ${dshort(e.date)}${cx?' (ausgefallen)':r.present?'':' (abwesend)'}`,det:penBreak(e,r,x.price)})}
   const LK=linkedContribs(),td=today(),isMem=!!cfg.members[pid];
   if(!isMem||cfg.members[pid].active!==false)for(const e of evList().filter(e=>e.date<=td||e.status!=='cancelled')){
     const due=contribDue(e,pid);if(!due)continue;const v=e.contrib?.[pid]||0,lk=LK[e.id+'|'+pid];
@@ -923,6 +942,9 @@ function statsData(year){
       a.name=r.name;a.ev++;a.total+=r.total;a.wins+=r.wins;if(medal===r.pid)a.medal=(a.medal||0)+1;if(pin===r.pid)a.pin=(a.pin||0)+1;
       if(r.present){a.pres++;a.own+=r.total;if(r.total>a.max){a.max=r.total;a.maxDate=e.date}const pc=r.c.pudel||0;if(a.pmax==null||pc>a.pmax)a.pmax=pc;if(a.pmin==null||pc<a.pmin)a.pmin=pc}else a.abs+=r.total;
       for(const k in r.c){a.c[k]=(a.c[k]||0)+r.c[k];penSum[k]=(penSum[k]||0)+r.c[k]*x.price(k)}}}
+  for(const e of evList().filter(e=>e.status==='cancelled'&&e.date.startsWith(year))){const x=evalEv(e);const P=cfg.penalties||{};
+    for(const r of x.rows){if(!r.total)continue;const a=A[r.pid]??={pid:r.pid,name:r.name,guest:!!r.guest,ev:0,pres:0,own:0,abs:0,total:0,c:{},wins:0,max:0,maxDate:''};
+      a.total+=r.total;a.abs+=r.total;for(const k in r.c)if(P[k]?.absentOnly){a.c[k]=(a.c[k]||0)+r.c[k];penSum[k]=(penSum[k]||0)+r.c[k]*x.price(k)}}}
   return {E,A,penSum,nights};
 }
 function teamStatsHtml(year){
@@ -1106,7 +1128,7 @@ function openNewPen(){
 
 /* ---------- Aktionen ---------- */
 function setCount(pid,pen,n){
-  const ev=getEv(ui.eid);if(!ev||ev.status!=='open')return;
+  const ev=getEv(ui.eid);if(!ev||(ev.status!=='open'&&!(ev.status==='cancelled'&&cfg.penalties?.[pen]?.absentOnly)))return;
   const prev=ev.counts?.[pid]?.[pen]||0;n=Math.max(0,n);if(n===prev)return;
   ui.undo.push({eid:ev.id,pid,pen,prev});if(ui.undo.length>50)ui.undo.shift();
   const p={counts:{[pid]:{[pen]:n}}};
