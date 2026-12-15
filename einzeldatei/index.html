@@ -560,7 +560,7 @@ function renderUebersicht(){
     <div class="kpi"><div class="l">Ø für Abwesende</div><div class="v num">${eur(x.avg)}</div></div>
     <div class="kpi"><div class="l">Strafe des Abends</div><div class="v" style="font-size:22px">${ev.multPen?esc(cfg.penalties[ev.multPen]?.name||ev.multPen)+' ×'+(ev.factor||4):'noch offen'}</div>${ev.status==='open'?`<button class="btn small" data-act="mult" style="margin-top:6px">${ev.multPen?'Ändern':'Auswählen'}</button>`:''}</div>
     <div class="kpi"><div class="l">Heute kassiert</div><div class="v num">${eur(paidToday)}</div></div>
-    <div class="kpi"><div class="l">Beiträge</div><div class="v num">${eur(contrib)}</div></div>
+    <div class="kpi"><div class="l">Beiträge${ev.noContrib?' (beitragsfrei)':''}</div><div class="v num">${eur(contrib)}</div></div>
     ${(li=>`<div class="kpi"><div class="l">Kegelbahn</div><div class="v num">${li?eur(li.amount):'–'}</div><div class="muted small">${li?(li.by?'vorgestreckt von '+esc(li.name):'aus der Kasse'):'noch nicht erfasst'}</div><button class="btn small" data-act="lane" style="margin-top:6px">${li?'Ändern':'Erfassen'}</button></div>`)(laneInfo(ev))}</div>
   <div class="records">${rec('Pudel des Abends',tp,(tp?.c.pudel||0)+' Pudel')}${rec('Meiste Siege',tw,tw?.wins?tw.wins+' Siege':0)}${rec('Teuerster Spieler',tt,tt?.total?eur(tt.total):0)}${rec('Rote Laterne',tl,(tl?.c.p1||0)?(tl.c.p1)+'× Letzter':0)}</div>`;
   h+=`<div class="card"><h2 style="margin-bottom:8px">Pudelmedaille & Siegerpin</h2><div class="row" style="align-items:end">${trophyFields(ev,ev.status!=='open',false)}${ev.status!=='open'?'<span class="muted small">Zum Ändern den Abend wieder öffnen.</span>':''}</div></div>`;
@@ -577,7 +577,7 @@ function renderMatrix(ev,x){
   return h+`<tr><td><b>Summe</b></td>${ps.map(p=>`<td class="cnt">${x.rows.reduce((s,r)=>s+(r.c[p.id]||0),0)||''}</td>`).join('')}<td></td><td class="r num"><b>${eur(x.sum)}</b></td><td></td><td></td></tr></tbody></table></div>`;
 }
 
-function contribDue(ev,pid){const pp=ev.people?.[pid];if(!pp||pp.removed)return 0;
+function contribDue(ev,pid){const pp=ev.people?.[pid];if(!pp||pp.removed||ev.noContrib)return 0;
   if(pp.guest){if(!pp.present||ev.status==='cancelled'||ev.date<(cfg.guestContribFrom||''))return 0;return cfg.guestContrib??10}
   const since=cfg.members?.[pid]?.since;if(since&&ev.date<since)return 0;
   return cfg.contribAmount||5}
@@ -591,7 +591,7 @@ function openItems(){
     const isMem=!!cfg.members[o.pid];const act=isMem&&cfg.members[o.pid].active!==false;
     let soll=0,paid=0,missing=[];
     const unit=isMem?amt:(cfg.guestContrib??10);
-    if(act||!isMem){for(const e of E){const due=contribDue(e,o.pid);if(!due)continue;soll+=due;const v=e.contrib?.[o.pid]||0;paid+=isMem?Math.min(v,due):v;if(!v)missing.push(e)}}
+    if(act||!isMem){for(const e of E){const due=contribDue(e,o.pid);if(!due){if(e.noContrib&&e.contrib?.[o.pid])paid+=e.contrib[o.pid];continue}soll+=due;const v=e.contrib?.[o.pid]||0;paid+=isMem?Math.min(v,due):v;if(!v)missing.push(e)}}
     const oc=r2(Math.max(0,soll-paid));
     const os=r2(o.open);
     let fo=0;const fmissing=[];for(const c of CL){const due=chgDue(c,o.pid);if(!due)continue;const v=Math.min(c.paid?.[o.pid]||0,due);if(v<due-0.004){fo+=due-v;fmissing.push(c)}}fo=r2(fo);
@@ -914,22 +914,23 @@ function renderBeitraege(){
   const EY=E.filter(e=>e.date.startsWith(year||''));
   let h=`<div class="card"><div class="row" style="margin-bottom:10px"><h2>Beiträge ${year||''}</h2><span class="muted">${eur(amt)} pro Kegelabend, Gäste ${eur(cfg.guestContrib??10)} · Feld antippen = bezahlt</span><span class="spacer"></span><label class="row small muted"><input type="checkbox" data-guests ${ui.showGuests?'checked':''}> Gäste anzeigen</label>
     ${years.length>1?`<select class="inp" id="yearSel">${years.map(y=>`<option ${y===year?'selected':''}>${y}</option>`).join('')}</select>`:''}</div>
-    <div class="tbl-wrap"><table><thead><tr><th>Name</th>${EY.map(e=>`<th class="c">${dshort(e.date).slice(0,5)}<br><button class="btn small" data-act="contriball" data-eid="${e.id}" title="Allen Anwesenden ohne Zahlung eintragen">alle</button></th>`).join('')}<th class="r">Bezahlt</th><th class="r">Soll</th><th class="r">Saldo</th></tr></thead><tbody>`;
+    <div class="tbl-wrap"><table><thead><tr><th>Name</th>${EY.map(e=>`<th class="c">${dshort(e.date).slice(0,5)}<br>${e.noContrib?'<span class="tag" title="An diesem Abend sind keine Beiträge fällig">frei</span>':`<button class="btn small" data-act="contriball" data-eid="${e.id}" title="Allen Anwesenden ohne Zahlung eintragen">alle</button>`}</th>`).join('')}<th class="r">Bezahlt</th><th class="r">Soll</th><th class="r">Saldo</th></tr></thead><tbody>`;
   let tot=0;
   const G={};for(const e of EY)for(const [gid,pp] of Object.entries(e.people||{}))if(pp?.guest&&!pp.removed)G[gid]={id:gid,name:pp.name,guest:true};
   const GL=Object.values(G).sort((a,b)=>a.name.localeCompare(b.name));
   const rowsP=[...M,...(ui.showGuests?GL:[])];
   for(const m of rowsP){
     let paid=0,soll=0;
-    h+=`<tr><td><b>${esc(m.name)}</b>${m.guest?'<span class="tag">Gast</span>':''}</td>`+EY.map(e=>{const v=e.contrib?.[m.id]||0;const pp=e.people?.[m.id];const due=contribDue(e,m.id);const since=!m.guest&&cfg.members?.[m.id]?.since;const pre=since&&e.date<since;if(!pre)paid+=m.guest?v:Math.min(v,due);const listed=pp&&!pp.removed&&(!m.guest||pp.present);soll+=due;
+    h+=`<tr><td><b>${esc(m.name)}</b>${m.guest?'<span class="tag">Gast</span>':''}</td>`+EY.map(e=>{const v=e.contrib?.[m.id]||0;const pp=e.people?.[m.id];const due=contribDue(e,m.id);const since=!m.guest&&cfg.members?.[m.id]?.since;const pre=since&&e.date<since;if(!pre)paid+=(m.guest||e.noContrib)?v:Math.min(v,due);const listed=pp&&!pp.removed&&(!m.guest||pp.present);soll+=due;
       if(!listed&&!v)return `<td class="c muted">·</td>`;
+      if(e.noContrib&&!v)return `<td class="c muted" title="beitragsfrei">–</td>`;
       return `<td class="c"><button class="cell ${v?'paid':''} ${e.status==='cancelled'||pre?'cancel':''}" ${pre?`title="vor Aufnahme (${dshort(since)}) – zählt nicht"`:''} data-act="contrib" data-eid="${e.id}" data-pid="${m.id}" aria-label="${esc(m.name)} ${dshort(e.date)}">${v?num(v):''}</button></td>`}).join('');
     const sal=r2(paid-soll);tot+=paid;
     h+=`<td class="r num">${eur(paid)}</td><td class="r num">${eur(soll)}</td><td class="r num ${sal<-0.004?'pos':sal>0.004?'neg':''}">${sal>0?'+':''}${eur(sal)}</td></tr>`;
   }
   h+=`<tr><td><b>Summe</b></td>${EY.map(e=>`<td class="c num">${num(sumV(e.contrib))}</td>`).join('')}<td class="r num"><b>${eur(tot)}</b></td><td></td><td></td></tr></tbody></table></div>
   ${!ui.showGuests&&GL.length?`<p class="muted small" style="margin:8px 0 0">${GL.length===1?'1 Gast':GL.length+' Gäste'} ausgeblendet – „Gäste anzeigen“ antippen.</p>`:''}
-  <p class="muted small">Soll = Abende, an denen die Person in der Liste stand, × Beitrag (· = nicht dabei). Gäste zahlen nur an Abenden, an denen sie anwesend waren. Ein negativer Saldo bedeutet: Beiträge offen. Bei Mitgliedern zählen höchstens die fälligen 5 € je Abend – mehr ergibt kein Guthaben. Ausgefallene Abende zählen bei Mitgliedern mit.</p></div>`;
+  <p class="muted small">Soll = Abende, an denen die Person in der Liste stand, × Beitrag (· = nicht dabei). Gäste zahlen nur an Abenden, an denen sie anwesend waren. Ein negativer Saldo bedeutet: Beiträge offen. Bei Mitgliedern zählen höchstens die fälligen 5 € je Abend – mehr ergibt kein Guthaben. Ausgefallene Abende zählen bei Mitgliedern mit. Abende mit „frei“ sind beitragsfrei (–); dort schon Gezahltes wird mit offenen Beiträgen verrechnet.</p></div>`;
   return h;
 }
 
@@ -1193,7 +1194,7 @@ document.addEventListener('click',async e=>{
     case 'cash':openCash(b.dataset.type);break;
     case 'delentry':openDelEntry(b.dataset.kind,b.dataset.id);break;
     case 'contrib':contribClick(b.dataset.eid,b.dataset.pid);break;
-    case 'contriball':{const e2=getEv(b.dataset.eid);const amt=cfg.contribAmount||5;const p={};
+    case 'contriball':{const e2=getEv(b.dataset.eid);if(e2.noContrib){toast('Dieser Abend ist beitragsfrei');break}const amt=cfg.contribAmount||5;const p={};
       for(const m of members(false)){const pr=e2.people?.[m.id];if(pr&&pr.present&&!pr.removed&&!(e2.contrib?.[m.id]))p[m.id]=amt}
       if(ui.showGuests)for(const [gid,pr] of Object.entries(e2.people||{})){if(pr?.guest&&pr.present&&!pr.removed&&!(e2.contrib?.[gid]))p[gid]=contribAmt(e2,gid)}
       if(!Object.keys(p).length){toast('Alle Anwesenden haben bereits bezahlt');break}
@@ -1240,13 +1241,14 @@ function openNewEv(){
   const P=pens(false);
   dialog(`<h2>Neuer Kegelabend</h2>
     <label class="fld">Datum<input class="inp" type="date" id="nDate" value="${today()}"></label>
+    <label class="row small" style="gap:8px"><input type="checkbox" id="nContrib" checked> Beiträge fällig</label>
     <p class="muted small" style="margin:0">Die Strafe des Abends wählst du am Ende beim Abschließen. Alle aktiven Mitglieder werden als anwesend eingetragen. Danach kannst du Abwesende abwählen und Gäste ergänzen.</p>
     <div class="row"><span class="spacer"></span><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="nGo">Anlegen</button></div>`,(box,q)=>{
     q('#nGo').onclick=async()=>{
       const date=q('#nDate').value||today();let id='e'+date.replaceAll('-','');if(evs[id])id+='-'+Date.now().toString(36).slice(-4);
       const people={},teams={};members(false).forEach((m,i)=>{people[m.id]={name:m.name,guest:false,present:true,order:i};if(m.team)teams[m.id]=m.team});
       const prices={};
-      const doc={date,status:'open',prices,multPen:null,factor:cfg.factor||4,people,teams,counts:{},wins:{},overrides:{},contrib:{},note:''};
+      const doc={date,status:'open',prices,multPen:null,factor:cfg.factor||4,people,teams,counts:{},wins:{},overrides:{},contrib:{},note:''};if(!q('#nContrib').checked)doc.noContrib=true;
       if(await safe(()=>db.doc('evenings/'+id).set(doc),'Anlegen fehlgeschlagen')){ui.eid=id;ui.undo=[];ui.sel=null;ui.last='';closeDlg();location.hash='eingabe';ui.tab='eingabe';render();openAtt()}
     }});
 }
@@ -1276,7 +1278,7 @@ function openAtt(){
     box.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const id=b.dataset.m;const m=cfg.members[id];const cur=ppl[id];const on=cur?cur.present&&!cur.removed:false;
       patchEv(ui.eid,{people:{[id]:{name:m.name,guest:false,present:!on,removed:false,order:cur?.order??m.order??50}}});setTimeout(()=>draw(box),0)});
     box.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{patchEv(ui.eid,{people:{[b.dataset.g]:{removed:true}},contrib:{[b.dataset.g]:0}});setTimeout(()=>draw(box),0)});
-    const add=(pid,name)=>{const ga=cfg.guestContrib??10;const has=ev.contrib?.[pid];patchEv(ui.eid,{people:{[pid]:{name,guest:true,present:true,removed:false,order:100+guests.length}},...(!has&&ga>0?{contrib:{[pid]:ga}}:{})});if(!has&&ga>0)toast(`${name}: Gastbeitrag ${eur(ga)} eingetragen`);ui.sel=pid;setTimeout(()=>draw(box),0)};
+    const add=(pid,name)=>{const ga=ev.noContrib?0:(cfg.guestContrib??10);const has=ev.contrib?.[pid];patchEv(ui.eid,{people:{[pid]:{name,guest:true,present:true,removed:false,order:100+guests.length}},...(!has&&ga>0?{contrib:{[pid]:ga}}:{})});if(!has&&ga>0)toast(`${name}: Gastbeitrag ${eur(ga)} eingetragen`);ui.sel=pid;setTimeout(()=>draw(box),0)};
     box.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>add(b.dataset.pg,b.dataset.n));
     const gi=box.querySelector('#gName');
     box.querySelector('#gAdd').onclick=()=>{const n=gi.value.trim();if(!n)return;add('g-'+slug(n),n)};
@@ -1290,11 +1292,13 @@ function openEditEv(){
     <div class="row"><label class="fld">Datum<input class="inp" type="date" id="eDate" value="${ev.date}"></label>
     <label class="fld">Faktor Strafe des Abends<input class="inp narrow" id="eFac" inputmode="decimal" value="${num(ev.factor||4)}"></label></div>
     <label class="fld">Notiz (z. B. wer die Bahn bezahlt hat)<input class="inp" id="eNote" value="${esc(ev.note||'')}"></label>
+    <label class="row small" style="gap:8px"><input type="checkbox" id="eContrib" ${ev.noContrib?'':'checked'}> Beiträge fällig</label>
+    ${(n=>n?`<p class="muted small" style="margin:0">Für diesen Abend ${n===1?'ist schon 1 Beitrag':`sind schon ${n} Beiträge`} eingetragen. Ohne Beiträge wird das Gezahlte mit offenen Beiträgen verrechnet.</p>`:'')(Object.values(ev.contrib||{}).filter(v=>v>0).length)}
     <details><summary class="small" style="cursor:pointer;font-weight:600">Preise dieses Abends anpassen</summary>
       <p class="muted small">Nur für diesen Abend, z. B. bei einem Sonderabend. Sonst gelten die Preise aus den Einstellungen.</p><table style="margin-top:8px"><tbody>${pensFor(ev).map(p=>`<tr><td class="small">${esc(p.name)}</td><td><input class="inp narrow" inputmode="decimal" data-ep="${p.id}" value="${num(ev.prices?.[p.id]??rateFor(p.id,ev.date))}"></td><td class="small muted">${ev.prices?.[p.id]!=null&&ev.prices[p.id]!==rateFor(p.id,ev.date)?'abweichend':''}</td></tr>`).join('')}</tbody></table></details>
     <div class="row">${ev.status==='cancelled'?'':'<button class="btn" id="eCancel">Als ausgefallen markieren</button>'}<button class="btn danger" id="eDel">Abend löschen</button><span class="spacer"></span><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="eSave">Speichern</button></div>`,(box,q)=>{
     q('#eSave').onclick=()=>{const prices={};const nd=q('#eDate').value||ev.date;box.querySelectorAll('[data-ep]').forEach(i=>{const v=r2(parseNum(i.value));prices[i.dataset.ep]=v===r2(rateFor(i.dataset.ep,nd))?null:v});
-      patchEv(ev.id,{date:q('#eDate').value||ev.date,factor:parseNum(q('#eFac').value)||4,note:q('#eNote').value.trim(),prices});closeDlg()};
+      patchEv(ev.id,{date:q('#eDate').value||ev.date,factor:parseNum(q('#eFac').value)||4,note:q('#eNote').value.trim(),prices,noContrib:!q('#eContrib').checked});closeDlg()};
     const c=q('#eCancel');if(c)c.onclick=()=>{patchEv(ev.id,{status:'cancelled'});closeDlg()};
     q('#eDel').onclick=function(){if(this.dataset.sure){safe(async()=>{await db.doc('evenings/'+ev.id).delete();delete overlay[ev.id];delete pending[ev.id];ui.eid=null;closeDlg();render()},'Löschen fehlgeschlagen')}else{this.dataset.sure=1;this.textContent='Wirklich löschen? Nochmal tippen'}};
   });
@@ -1392,7 +1396,7 @@ function contribClick(eid,pid){
       <p style="margin:0">${lk.startsWith('cred')?'Mit Guthaben verrechnet.':`Bezahlt mit der Zahlung vom ${dshort(pp?.date)} über ${eur(pp?.received??((pp?.amount||0)+(pp?.donation||0)))}.`}</p>
       <p class="muted small" style="margin:0">${lk.startsWith('cred')?'Das passiert automatisch, solange Guthaben da ist.':'Zum Ändern die Zahlung im Kassenbuch löschen und neu kassieren – dann stimmen Kasse und Beiträge weiter überein.'}</p>
       <div class="row"><span class="spacer"></span><button class="btn" data-close>Schließen</button></div>`);return}
-  if(!v){patchEv(eid,{contrib:{[pid]:amt}});return}
+  if(!v){if(ev.noContrib){toast('Dieser Abend ist beitragsfrei');return}patchEv(eid,{contrib:{[pid]:amt}});return}
   dialog(`<h2>Beitrag ${esc(cfg.members[pid]?.name||ev.people?.[pid]?.name||pid)} · ${dshort(ev.date)}</h2>
     <label class="fld">Betrag (€)<input class="inp narrow" id="bA" inputmode="decimal" value="${num(v)}"></label>
     <div class="row"><button class="btn danger" id="bDel">Als unbezahlt markieren</button><span class="spacer"></span><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="bS">Speichern</button></div>`,(box,q)=>{
