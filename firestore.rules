@@ -1,9 +1,23 @@
 rules_version = '2';
+// Vorlage: Vor dem Veröffentlichen in der Firebase-Konsole die vier UIDs eintragen (Authentication > Nutzer).
+//
+// Angenommene Daten: config/main, evenings, payments, charges, cashbook, rounds (wie in der Kegelkasse-App).
+// - Kasse-Konten (Tablet, Nico, Kassenwart): lesen und schreiben alles, wie bisher.
+// - Mitglieder-Konto (ein gemeinsames): liest nur, was die Seite "Offene Beträge" braucht. Kein Schreiben.
+// - Alle anderen, auch selbst registrierte Konten: kein Zugriff.
+// ACHTUNG: Fehlt die UID des Tablets in istKasse(), kann das Tablet nicht mehr lesen und speichern.
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Nur angemeldete Nutzer (in Firebase Authentication angelegt) dürfen lesen und schreiben.
-    match /{document=**} {
-      allow read, write: if request.auth != null;
+    function istKasse() {
+      return request.auth != null && request.auth.uid in ['UID_TABLET', 'UID_NICO', 'UID_KASSENWART'];
     }
+    function istMitglied() {
+      return request.auth != null && request.auth.uid == 'UID_MITGLIEDER';
+    }
+    match /{document=**} { allow read, write: if istKasse(); }
+    match /config/main    { allow read: if istMitglied(); }
+    match /evenings/{id}  { allow read: if istMitglied(); } // enthält auch die Absprachen des Abends
+    match /payments/{id}  { allow read: if istMitglied(); }
+    match /charges/{id}   { allow read: if istMitglied(); }
   }
 }
