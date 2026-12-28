@@ -19,5 +19,6 @@ service cloud.firestore {
     match /evenings/{id}  { allow read: if istMitglied(); } // enthält auch die Absprachen des Abends
     match /payments/{id}  { allow read: if istMitglied(); }
     match /charges/{id}   { allow read: if istMitglied(); }
+    match /cashbook/{id}  { allow read: if istMitglied(); }
   }
 }
