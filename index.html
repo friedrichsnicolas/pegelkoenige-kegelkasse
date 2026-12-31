@@ -441,6 +441,23 @@ function cashFlow(){
   return {entries:E,balance:bal};
 }
 
+/* ---------- Termine: Rhythmus plus Ausnahmen in config/main.plan ---------- */
+const PLAN0={first:'2027-01-11',weeks:4,from:'19:00',to:'23:00',place:'Hausbrauerei Schmitz-Mönk, Anrath'};
+function plan(){const p={...PLAN0};for(const [k,v] of Object.entries(cfg?.plan||{}))if(v!=null&&v!=='')p[k]=v;return p}
+function termine(t=today()){ // nächste 13 Termine des Rhythmus ab t, dazu alle Zusatztermine
+  const p=plan(),L=[],ms=d=>Date.parse(d+'T00:00:00Z'),step=7*(p.weeks>0?Math.round(p.weeks):4),k0=Math.max(0,Math.ceil((ms(t)-ms(p.first))/864e5/step));
+  for(let k=Math.max(0,k0-3);k<k0+13;k++){const key=new Date(ms(p.first)+k*step*864e5).toISOString().slice(0,10),x=p.ex?.[key]||{};
+    L.push({key,date:x.date||key,off:!!x.off,moved:!!x.date&&x.date!==key,changed:!!p.ex?.[key],from:x.from||p.from,to:x.to||p.to,place:x.place||p.place,note:x.note||'',title:'Kegelabend'})}
+  for(const [id,x] of Object.entries(p.extra||{}))if(x&&x.date)L.push({id,date:x.date,from:x.from||'',to:x.to||'',place:x.place||'',note:x.note||'',title:x.title||'Termin'});
+  return L.filter(e=>e.date>=t).sort((a,b)=>a.date.localeCompare(b.date)||a.from.localeCompare(b.from));
+}
+function abendVorschlag(){ // geplante Kegelabende ohne angelegten Abend: der letzte aus den vergangenen 6 Tagen und die nächsten drei
+  const t=today(),d=new Date(t+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-6);const da=new Set(evList().map(e=>e.date));
+  const L=termine(d.toISOString().slice(0,10)).filter(e=>!e.id&&!e.off&&!da.has(e.date)).map(e=>e.date);
+  return [...L.filter(x=>x<t).slice(-1),...L.filter(x=>x>=t).slice(0,3)];
+}
+function terminZeit(e){return e.from?e.from+(e.to?' bis '+e.to:'')+' Uhr':''}
+
 /* ---------- Rendern ---------- */
 let rq=false,deferred=false;
 function scheduleRender(force){
@@ -1153,7 +1170,7 @@ function drawKasse(){
 
 function renderSettings(){
   const st=ui.set||'strafen';const td=today();
-  const tabs=[['strafen','Strafen'],['mitglieder','Mitglieder'],['allgemein','Allgemein']].map(([k,l])=>`<button class="btn ${st===k?'primary':''}" data-act="settab" data-k="${k}">${l}</button>`).join('');
+  const tabs=[['strafen','Strafen'],['mitglieder','Mitglieder'],['termine','Termine'],['allgemein','Allgemein']].map(([k,l])=>`<button class="btn ${st===k?'primary':''}" data-act="settab" data-k="${k}">${l}</button>`).join('');
   let h=`<div class="row">${tabs}</div>`;
   if(st==='strafen'){
     const P=pens(true);
@@ -1184,6 +1201,7 @@ function renderSettings(){
     </tbody></table></div><div class="row" style="margin-top:10px"><input class="inp" id="newMem" placeholder="Neues Mitglied"><button class="btn" data-act="addmem">Hinzufügen</button></div>
     <p class="muted small">Inaktive Mitglieder erscheinen nicht mehr bei Anwesenheit und Beiträgen. Ihre Historie bleibt erhalten. „Mitglied seit“: Beiträge werden erst ab diesem Datum verlangt (leer = immer). „Team“: Vorgabe für neue Abende – je Abend über „Teams“ in der Eingabe änderbar.</p></div>`;
   }
+  if(st==='termine')h+=renderTermine();
   if(st==='allgemein'){
     h+=`<div class="card"><h2 style="margin-bottom:10px">Allgemein</h2><div style="display:grid;gap:12px;max-width:560px">
     <label class="fld">Vereinsname<input class="inp" data-cfg="clubName" value="${esc(cfg.clubName||'')}"></label>
@@ -1198,6 +1216,38 @@ function renderSettings(){
   return h;
 }
 
+function renderTermine(){
+  const p=plan(),L=termine();
+  return `<div class="card"><h2 style="margin-bottom:6px">Rhythmus</h2><p class="muted small" style="margin:0 0 10px">Daraus entstehen die Kegelabende von selbst. Die Mitglieder sehen die Termine auf der Mitgliederseite.</p>
+    <div style="display:grid;gap:12px;max-width:560px"><div class="row"><label class="fld">Start am<input class="inp" type="date" data-plan="first" value="${esc(p.first)}"></label>
+    <label class="fld">Danach<select class="inp" data-plan="weeks">${[1,2,3,4,5,6,8].map(n=>`<option value="${n}" ${n===p.weeks?'selected':''}>${n===1?'jede Woche':'alle '+n+' Wochen'}</option>`).join('')}</select></label></div>
+    <div class="row"><label class="fld">Von<input class="inp" type="time" data-plan="from" value="${esc(p.from)}"></label><label class="fld">Bis<input class="inp" type="time" data-plan="to" value="${esc(p.to)}"></label></div>
+    <label class="fld">Ort<input class="inp" data-plan="place" value="${esc(p.place)}"></label></div></div>
+  <div class="card"><div class="row" style="margin-bottom:6px"><h2>Nächste Termine</h2><span class="spacer"></span><button class="btn primary" data-act="termnew">+ Zusätzlicher Termin</button></div>
+    ${L.map(e=>`<div class="row" style="padding:10px 0;border-top:1px solid var(--line)"><div style="flex:1 1 130px;min-width:0"><b class="num">${dlong(e.date)}</b>${e.id?` <b>${esc(e.title)}</b>`:''}${e.off?' <span class="pill cancel">fällt aus</span>':''}${e.moved?` <span class="pill open">verlegt vom ${dshort(e.key)}</span>`:''}
+      <div class="muted small">${esc([terminZeit(e),e.place].filter(Boolean).join(' · '))}</div>${e.note?`<div class="small">${esc(e.note)}</div>`:''}</div>
+      ${e.id?'':`<button class="btn small" data-act="termoff" data-k="${e.key}">${e.off?'Findet statt':'Fällt aus'}</button>`}<button class="btn small" data-act="termedit" data-k="${esc(e.id||e.key)}">Ändern</button></div>`).join('')}</div>`;
+}
+const savePlan=(d,msg)=>safe(()=>db.doc('config/main').update({plan:d}),msg||'Speichern fehlgeschlagen');
+const exDoc=(e,d)=>({off:e.off,date:e.moved?e.date:null,from:cfg.plan?.ex?.[e.key]?.from||null,to:cfg.plan?.ex?.[e.key]?.to||null,place:cfg.plan?.ex?.[e.key]?.place||null,note:e.note,...d});
+function openTermin(k){
+  const p=plan(),e=k?termine().find(x=>(x.id||x.key)===k):null;if(k&&!e)return;const serie=!!e&&!e.id,v=e||{date:'',from:p.from,to:'',place:'',note:'',title:''};
+  dialog(`<h2>${serie?'Kegelabend '+dlong(e.key):e?'Termin ändern':'Zusätzlicher Termin'}</h2>
+    ${serie?'':`<label class="fld">Was?<input class="inp" id="tT" value="${esc(v.title)}" placeholder="z. B. Weihnachtsfeier"></label>`}
+    <div class="row"><label class="fld">Datum<input class="inp" type="date" id="tD" value="${esc(v.date)}"></label><label class="fld">Von<input class="inp" type="time" id="tF" value="${esc(v.from)}"></label><label class="fld">Bis<input class="inp" type="time" id="tB" value="${esc(v.to)}"></label></div>
+    <label class="fld">Ort<input class="inp" id="tO" value="${esc(v.place)}"></label>
+    <label class="fld">Hinweis für die Mitglieder<input class="inp" id="tN" value="${esc(v.note)}"></label>
+    ${serie?'<p class="muted small" style="margin:0">Gilt nur für diesen Termin. Der Rhythmus läuft danach normal weiter.</p>':''}
+    <div class="row">${serie?(e.changed?'<button class="btn" id="tR">Zurücksetzen</button>':''):e?'<button class="btn danger" id="tR">Löschen</button>':''}<span class="spacer"></span><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="tS">Speichern</button></div>`,(box,q)=>{
+    q('#tS').onclick=async()=>{const date=q('#tD').value,from=q('#tF').value,to=q('#tB').value,place=q('#tO').value.trim(),note=q('#tN').value.trim();
+      if(!date){toast('Bitte Datum wählen');return}
+      if(serie){const nur=(a,b)=>a&&a!==b?a:null;
+        if(await savePlan({ex:{[e.key]:exDoc(e,{date:nur(date,e.key),from:nur(from,p.from),to:nur(to,p.to),place:nur(place,p.place),note})}})){closeDlg();toast('Termin gespeichert')}return}
+      const title=q('#tT').value.trim();if(!title){toast('Bitte angeben, was stattfindet');return}
+      if(await savePlan({extra:{[e?.id||'t'+Date.now().toString(36)]:{date,from,to,place,note,title}}})){closeDlg();toast('Termin gespeichert')}};
+    if(q('#tR'))q('#tR').onclick=async()=>{if(await savePlan(serie?{ex:{[e.key]:null}}:{extra:{[e.id]:null}})){closeDlg();toast(serie?'Termin zurückgesetzt':'Termin gelöscht')}};
+  });
+}
 function openRate(pen){
   const p=cfg.penalties[pen];const td=today();
   dialog(`<h2>Preis ändern: ${esc(p.name)}</h2><p class="muted" style="margin:0">Aktuell: <b class="num">${eur(rateFor(pen,td))}</b></p>
@@ -1256,6 +1306,7 @@ document.addEventListener('change',async e=>{
   if(t.id==='yearSel'){ui.year=t.value;render();return}
   if(t.id==='mq'){ui.mq=t.value;render();return}
   if(t.dataset.cfg){const v=t.dataset.num!==undefined?parseNum(t.value):t.value.trim();await safe(()=>db.doc('config/main').update({[t.dataset.cfg]:v}),'Speichern fehlgeschlagen');return}
+  if(t.dataset.plan){const k=t.dataset.plan,v=k==='weeks'?+t.value:t.value.trim();if(!v){toast('Bitte ausfüllen');return render()}await savePlan({[k]:v});return}
   if(t.dataset.mem){const f=t.dataset.f;const v=f==='active'?t.checked:t.value.trim();if(f==='name'&&!v)return render();await safe(()=>db.doc('config/main').update({members:{[t.dataset.mem]:{[f]:v}}}),'Speichern fehlgeschlagen');return}
   if(t.dataset.pen&&t.dataset.f){const f=t.dataset.f;let v=t.type==='checkbox'?t.checked:t.value.trim();if(f==='price')v=parseNum(v);if(f==='name'&&!v)return render();await safe(()=>db.doc('config/main').update({penalties:{[t.dataset.pen]:{[f]:v}}}),'Speichern fehlgeschlagen');return}
 });
@@ -1309,6 +1360,9 @@ document.addEventListener('click',async e=>{
     case 'settab':ui.set=b.dataset.k;render();break;
     case 'rate':openRate(b.dataset.pen);break;
     case 'newpen':openNewPen();break;
+    case 'termnew':openTermin();break;
+    case 'termedit':openTermin(b.dataset.k);break;
+    case 'termoff':{const e2=termine().find(x=>x.key===b.dataset.k);if(e2)await savePlan({ex:{[e2.key]:exDoc(e2,{off:!e2.off})}});break}
     case 'delrate':await safe(()=>db.doc('config/main').update({penalties:{[b.dataset.pen]:{rates:{[b.dataset.d]:null}}}}),'Löschen fehlgeschlagen');break;
     case 'exportcopy':{const txt=JSON.stringify(exportData());try{await navigator.clipboard.writeText(txt);toast('Alle Daten kopiert ('+Math.round(txt.length/1024)+' KB)')}catch(e){dialog(`<h2>Daten</h2><p class="muted" style="margin:0">Alles markieren und kopieren:</p><textarea class="inp" style="width:100%;height:260px" readonly>${esc(txt)}</textarea><div class="row"><span class="spacer"></span><button class="btn" data-close>Schließen</button></div>`,b=>{const t=b.querySelector('textarea');t.focus();t.select()})}break}
     case 'exportdl':{const blob=new Blob([JSON.stringify(exportData(),null,1)],{type:'application/json'});const a2=document.createElement('a');a2.href=URL.createObjectURL(blob);a2.download='kegelkasse-backup-'+today()+'.json';document.body.appendChild(a2);a2.click();setTimeout(()=>{URL.revokeObjectURL(a2.href);a2.remove()},500);break}
@@ -1341,12 +1395,15 @@ function closeDlg(){const d=$('#dlg');d.hidden=true;d.innerHTML=''}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#dlg').hidden)closeDlg()});
 
 function openNewEv(){
-  const P=pens(false);
+  const P=pens(false),V=abendVorschlag(),v0=V.includes(today())?today():V[0]||today();
   dialog(`<h2>Neuer Kegelabend</h2>
-    <label class="fld">Datum<input class="inp" type="date" id="nDate" value="${today()}"></label>
+    <div class="fld" style="display:grid;gap:6px"><span class="muted small"><b>Vorschläge</b></span><div class="row" style="gap:6px">${[...new Set([...V,today()])].map(d=>`<button class="btn small" data-nd="${d}">${d===today()?'Heute, ':''}${dlong(d)}</button>`).join('')}</div></div>
+    <label class="fld">Datum<input class="inp" type="date" id="nDate" value="${v0}"></label>
     <label class="row small" style="gap:8px"><input type="checkbox" id="nContrib" checked> Beiträge fällig</label>
     <p class="muted small" style="margin:0">Die Strafe des Abends wählst du am Ende beim Abschließen. Alle aktiven Mitglieder werden als anwesend eingetragen. Danach kannst du Abwesende abwählen und Gäste ergänzen.</p>
     <div class="row"><span class="spacer"></span><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="nGo">Anlegen</button></div>`,(box,q)=>{
+    const mark=()=>box.querySelectorAll('[data-nd]').forEach(b=>{const on=b.dataset.nd===q('#nDate').value;b.classList.toggle('primary',on);b.setAttribute('aria-pressed',on)});
+    box.querySelectorAll('[data-nd]').forEach(b=>b.onclick=()=>{q('#nDate').value=b.dataset.nd;mark()});q('#nDate').oninput=mark;mark();
     q('#nGo').onclick=async()=>{
       const date=q('#nDate').value||today();let id='e'+date.replaceAll('-','');if(evs[id])id+='-'+Date.now().toString(36).slice(-4);
       const people={},teams={};members(false).forEach((m,i)=>{people[m.id]={name:m.name,guest:false,present:true,order:i};if(m.team)teams[m.id]=m.team});
